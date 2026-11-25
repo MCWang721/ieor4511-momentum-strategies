@@ -1,7 +1,7 @@
 """Run: python test_portfolio_accounting.py (small, hand-calculated accounting cases)."""
 import numpy as np
 import pandas as pd
-from portfolio_accounting import account_month, _validate_month
+from portfolio_accounting import account_month, _validate_month, winsorized_zscore
 
 
 def data(rows):
@@ -72,7 +72,14 @@ def main():
         raise AssertionError("Duplicate source records were accepted")
     except ValueError:
         pass
-    print("PASS: missing marks, terminal cash, recovery sensitivity, cross-month carry, absent rows, total loss, prefix timing, duplicate rejection.")
+    # Winsorize at the cross-sectional quantiles, then standardize with ddof=0 (hand-calculated).
+    signal = pd.Series([-.5, 0., .1, .2, 3.], index=[1, 2, 3, 4, 5])
+    winsor, z = winsorized_zscore(signal, (.25, .75))
+    assert np.allclose(winsor, [0., 0., .1, .2, .2])          # 25%/75% quantiles are 0 and 0.2
+    assert np.allclose(z, np.array([-1, -1, 0, 1, 1]) * .1 / np.sqrt(.008))
+    assert np.isclose(z.mean(), 0) and np.isclose(z.std(ddof=0), 1)
+    assert winsorized_zscore(pd.Series([.3, .3, .3]))[1].isna().all()   # no dispersion: no z-score
+    print("PASS: missing marks, terminal cash, recovery sensitivity, cross-month carry, absent rows, total loss, prefix timing, duplicate rejection, winsorized z-score.")
 
 
 if __name__ == "__main__":

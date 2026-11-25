@@ -1,31 +1,59 @@
-"""Execute A -> B -> C -> D -> E -> F -> G -> H -> I and export portable HTML reports. Run from any directory."""
-from pathlib import Path
+"""Execute A -> B -> C -> D -> E -> F -> G -> H -> I and export portable HTML reports. Run from any directory.
+`python run_all.py --only A --figures-only` reruns only notebook A's setup cell and figure section."""
+
 import argparse
 import ast
 import os
 import sys
 import time
 import traceback
+from pathlib import Path
+
+import matplotlib
 import nbformat
-from nbconvert import HTMLExporter
 from IPython.core.interactiveshell import InteractiveShell
-from IPython.utils.capture import capture_output
 from IPython.display import display
+from IPython.utils.capture import capture_output
+from matplotlib_inline.backend_inline import configure_inline_support, flush_figures
+from nbconvert import HTMLExporter
 
-ROOT = Path(__file__).resolve().parent
+# =============================================================================
+# Parameters
+# =============================================================================
+
+ROOT = Path(__file__).resolve().parent  # Project directory.
+NOTEBOOKS = [  # Execution order: label and notebook file in code/.
+    ("A", "1_build_momentum.ipynb"), ("B", "2_strategies.ipynb"), ("C", "3_skewt.ipynb"),
+    ("D", "4_costs_hedging_capacity.ipynb"), ("E", "5_crash_hedge_significance.ipynb"),
+    ("F", "6_crowding_reversal.ipynb"), ("G", "7_borrow_robustness.ipynb"),
+    ("H", "8_crash_model_winners.ipynb"), ("I", "9_final_framework.ipynb"),
+]
+INLINE_BACKEND = "module://matplotlib_inline.backend_inline"  # Figures embedded in the notebook.
+FIGURE_TAGS = {"setup", "figures"}  # Cells run by --figures-only (notebook A).
 
 
-def execute(notebook, path):
-    """Execute sequential Python cells with rich output, without a background server."""
+# =============================================================================
+# Execute one notebook
+# =============================================================================
+
+
+def execute(notebook, path, tags=None):
+    """Execute sequential Python cells with rich output, without a background server.
+    With tags, only cells carrying one of those metadata tags run; other cells keep their saved outputs."""
     namespace = {"display": display, "__name__": "__main__"}
     shell = InteractiveShell.instance()
-    import matplotlib
-    matplotlib.use("module://matplotlib_inline.backend_inline")
-    from matplotlib_inline.backend_inline import flush_figures, configure_inline_support
-    configure_inline_support(shell, "module://matplotlib_inline.backend_inline")
+    matplotlib.use(INLINE_BACKEND)
+    configure_inline_support(shell, INLINE_BACKEND)
     count = 0
+    def selected(cell):
+        return tags is None or bool(set(tags) & set(cell.get("metadata", {}).get("tags", [])))
+    if tags is not None:
+        count = max([c.get("execution_count") or 0 for c in notebook.cells
+                     if c.cell_type == "code" and not selected(c)] or [0])
     for index, cell in enumerate(notebook.cells):
         if cell.cell_type != "code":
+            continue
+        if not selected(cell):
             continue
         count += 1
         print(f"  Cell {index + 1}", flush=True)
@@ -58,20 +86,29 @@ def execute(notebook, path):
             raise error
 
 
+# =============================================================================
+# Run
+# =============================================================================
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--only", choices=["A", "B", "C", "D", "E", "F", "G", "H", "I"])
+    parser.add_argument("--only", choices=[label for label, _ in NOTEBOOKS])
+    parser.add_argument("--figures-only", action="store_true",
+                        help="with --only A: run only the setup cell and section 8 (figures); keep the other saved outputs")
     args = parser.parse_args()
+    if args.figures_only and args.only != "A":
+        parser.error("--figures-only requires --only A")
     os.chdir(ROOT / "code")
     sys.path.insert(0, str(ROOT / "code"))
-    for label, filename in [("A", "1_build_momentum.ipynb"), ("B", "2_strategies.ipynb"), ("C", "3_skewt.ipynb"), ("D", "4_costs_hedging_capacity.ipynb"), ("E", "5_crash_hedge_significance.ipynb"), ("F", "6_crowding_reversal.ipynb"), ("G", "7_borrow_robustness.ipynb"), ("H", "8_crash_model_winners.ipynb"), ("I", "9_final_framework.ipynb")]:
+    for label, filename in NOTEBOOKS:
         if args.only and args.only != label:
             continue
         start = time.time()
         print(f"Executing {label}: {filename}", flush=True)
         path = ROOT / "code" / filename
         notebook = nbformat.read(path, as_version=4)
-        execute(notebook, path)
+        execute(notebook, path, FIGURE_TAGS if args.figures_only else None)
         nbformat.write(notebook, path)
         html, _ = HTMLExporter().from_notebook_node(notebook)
         (ROOT / "result" / f"Notebook_{label}_corrected.html").write_text(html, encoding="utf-8")

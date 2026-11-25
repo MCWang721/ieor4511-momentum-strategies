@@ -5,23 +5,87 @@ Unknown ordinary returns freeze the holding's mark (an assumption, not an observ
 Known terminal returns settle into zero-interest cash; unknown terminal returns use
 an explicit recovery assumption. Non-tradable month-end positions stay in their
 original decile across month boundaries and consume next month's capital budget.
+
+Factor processing follows momentum_hedging/codes/12-2_momentum_daily_calculate.py: each
+formation cross-section is clipped at WINSOR_QUANTILES and standardized (ddof=0). The
+winsorized signal and z-score are reported; decile membership still uses the raw-signal
+percentile breakpoints (clipping and standardizing preserve the order).
 """
-from pathlib import Path
+
 import json
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 
+# =============================================================================
+# Parameters
+# =============================================================================
+
+J = 12  # Formation window starts J months before the holding month (t-12).
+K = 2  # Formation window ends K months before the holding month (t-2): t-1 is skipped.
+MIN_OBS = 8  # Minimum monthly returns observed in the J-K+1 = 11-month window.
+BREAKPOINTS = "all"  # Decile breakpoints from "all" eligible stocks or "nyse" stocks only.
+GROUP_COUNT = 10  # Decile GROUP_COUNT has the highest momentum (winners); decile 1 the lowest.
+MIN_STOCKS = 100  # Skip a formation month with fewer eligible stocks.
+MIN_BREAKPOINT_STOCKS = 10  # Minimum stocks used to compute breakpoints.
+WINSOR_QUANTILES = (0.01, 0.99)  # Cross-sectional clipping bounds before standardizing.
+EXCHANGES = ("N", "A", "Q")  # Primary exchange: NYSE, NYSE American (AMEX), Nasdaq.
+SECURITY_FILTERS = {
+    "SecurityType": "EQTY",  # Equity securities.
+    "SecuritySubType": "COM",  # Common stock.
+    "ShareType": "NS",  # No special share type designation.
+}
+ACTIVE_STATUS = "A"  # TradingStatusFlg of an actively trading security.
+DELIST_FLAG = "Y"  # DlyDelFlg on a delisting day.
+TERMINAL_SCENARIOS = {  # Recovery assumed for a delisting day with a missing return.
+    "base": 0.0,  # Last mark recovered.
+    "terminal_loss100": -1.0,  # Total loss.
+}
+BATCH_SIZE = 250_000  # Parquet rows read per batch.
+COLUMNS = [
+    "PERMNO",  # Permanent security identifier.
+    "DlyCalDt",  # Observation date.
+    "DlyRet",  # Daily total return including terminal returns, in decimal units.
+    "DlyCap",  # Market capitalization, in $ thousands.
+    "PrimaryExch",  # Primary exchange code.
+    *SECURITY_FILTERS,  # Security type fields.
+    "DlyDelFlg",  # Delisting-day flag.
+    "TradingStatusFlg",  # Trading status.
+    "DlyRetMissFlg",  # Source reason for a missing return.
+]
+
+
+def _validate_parameters():
+    """Reject invalid windows, group counts and clipping bounds."""
+    for name, value in {"J": J, "K": K, "min_obs": MIN_OBS, "group_count": GROUP_COUNT,
+                        "min_stocks": MIN_STOCKS, "min_breakpoint_stocks": MIN_BREAKPOINT_STOCKS,
+                        "batch_size": BATCH_SIZE}.items():
+        if not isinstance(value, (int, np.integer)) or isinstance(value, bool):
+            raise ValueError(f"{name} must be an integer")
+    if not J >= K >= 1 or not 1 <= MIN_OBS <= J - K + 1:
+        raise ValueError("Require J >= K >= 1 and 1 <= min_obs <= J - K + 1")
+    if GROUP_COUNT < 2 or MIN_STOCKS < GROUP_COUNT or MIN_BREAKPOINT_STOCKS < GROUP_COUNT:
+        raise ValueError("Invalid group count or minimum cross-section sizes")
+    if not 0 <= WINSOR_QUANTILES[0] < WINSOR_QUANTILES[1] <= 1:
+        raise ValueError("Require 0 <= lower winsor quantile < upper <= 1")
+    if BREAKPOINTS not in {"all", "nyse"} or not all(-1 <= v <= 0 for v in TERMINAL_SCENARIOS.values()):
+        raise ValueError("Invalid breakpoints or terminal recovery assumption")
+
+
+# =============================================================================
+# 1. Read daily records by month
+# =============================================================================
+
+
 def read_months(path, start, end):
     """Read all security records, without a survivorship/security-type filter."""
-    columns = ["PERMNO", "DlyCalDt", "DlyRet", "DlyCap", "PrimaryExch",
-               "SecurityType", "SecuritySubType", "ShareType", "DlyDelFlg",
-               "TradingStatusFlg", "DlyRetMissFlg"]
     pending = None
     previous_date = None
-    for batch in pq.ParquetFile(path).iter_batches(batch_size=250_000, columns=columns):
+    for batch in pq.ParquetFile(path).iter_batches(batch_size=BATCH_SIZE, columns=COLUMNS):
         raw = batch.to_pandas()
         dates = pd.to_datetime(raw["DlyCalDt"])
         if not dates.is_monotonic_increasing:
@@ -33,10 +97,9 @@ def read_months(path, start, end):
             "PERMNO": raw.PERMNO.astype("int32"), "date": dates,
             "ret": raw.DlyRet.astype("float64"), "cap": raw.DlyCap.astype("float64"),
             "exchange": raw.PrimaryExch.astype("category"),
-            "eligible": ((raw.SecurityType == "EQTY") & (raw.SecuritySubType == "COM")
-                         & (raw.ShareType == "NS")),
-            "delist": raw.DlyDelFlg.eq("Y"),
-            "active": raw.TradingStatusFlg.eq("A"),
+            "eligible": np.logical_and.reduce([raw[c] == v for c, v in SECURITY_FILTERS.items()]),
+            "delist": raw.DlyDelFlg.eq(DELIST_FLAG),
+            "active": raw.TradingStatusFlg.eq(ACTIVE_STATUS),
             "return_flag": raw.DlyRetMissFlg.astype("category"),
         })
         d = d.loc[d.date.between(pd.Timestamp(start), pd.Timestamp(end))]
@@ -62,13 +125,34 @@ def _validate_month(d):
     return d.sort_values(["date", "PERMNO"]).reset_index(drop=True)
 
 
-def form_targets(path, start, end, J=12, K=2, min_obs=8, breakpoints="all"):
+# =============================================================================
+# 2. Historical signals and cross-sectional groups
+# =============================================================================
+
+
+def winsorized_zscore(signal, quantiles=WINSOR_QUANTILES):
+    """Clip one cross-section at its quantiles, then standardize (ddof=0).
+
+    Same steps as 12-2_momentum_daily_calculate.py. Returns (winsorized, z_score); z_score is
+    missing when the clipped cross-section has no dispersion.
+    """
+    low, high = signal.quantile(quantiles)
+    winsor = signal.clip(low, high)
+    scale = winsor.std(ddof=0)
+    if not np.isfinite(scale) or scale == 0:
+        return winsor, pd.Series(np.nan, index=signal.index)
+    return winsor, (winsor - winsor.mean()) / scale
+
+
+def form_targets(path, start, end, J=J, K=K, min_obs=MIN_OBS, breakpoints=BREAKPOINTS):
     """Point-in-time formation eligibility; later classifications never erase returns."""
+    _validate_parameters()
     if not (J >= K >= 1) or breakpoints not in {"all", "nyse"}:
         raise ValueError("Invalid formation parameters.")
     monthly = []
     counts = {"raw_rows": 0, "raw_delisting_rows": 0,
-              "delisting_rows_failing_old_type_filter": 0, "raw_missing_terminal_returns": 0}
+              "delisting_rows_failing_old_type_filter": 0, "raw_missing_terminal_returns": 0,
+              "formation_months_without_zscore": 0}
     for month, d in read_months(path, start, end):
         counts["raw_rows"] += len(d)
         counts["raw_delisting_rows"] += int(d.delist.sum())
@@ -93,28 +177,37 @@ def form_targets(path, start, end, J=12, K=2, min_obs=8, breakpoints="all"):
     length = J - K + 1
     growth = (1 + returns).rolling(length, min_periods=min_obs).apply(np.nanprod, raw=True)
     momentum = growth.shift(K - 1) - 1
-    valid = (eligible & cap.notna() & cap.shift(J).notna() & exchange.isin(["N", "A", "Q"])
+    valid = (eligible & cap.notna() & cap.shift(J).notna() & exchange.isin(EXCHANGES)
              & returns.shift(K - 1).notna() & momentum.notna())
     targets, rows = {}, []
     for month in months[1:]:
         formation = month - 1
         ids = valid.columns[valid.loc[formation]]
-        if len(ids) < 100:
+        if len(ids) < MIN_STOCKS:
             continue
         signal = momentum.loc[formation, ids]
+        winsor, z_score = winsorized_zscore(signal)
+        counts["formation_months_without_zscore"] += int(z_score.isna().all())
         source = signal[exchange.loc[formation, ids] == "N"] if breakpoints == "nyse" else signal
-        if len(source) < 10:
+        if len(source) < MIN_BREAKPOINT_STOCKS:
             raise ValueError(f"Insufficient breakpoint stocks in {formation}")
-        cuts = np.percentile(source, np.arange(10, 100, 10))
+        step = 100 / GROUP_COUNT
+        cuts = np.percentile(source, np.arange(step, 100, step))
         decile = pd.Series(np.searchsorted(cuts, signal, side="right") + 1, index=ids)
-        for k in range(1, 11):
+        for k in range(1, GROUP_COUNT + 1):
             members = ids[decile == k]
             weights = cap.loc[formation, members].astype(float)
             targets[(month, k)] = weights
             rows.extend({"month": str(month), "formation_month": str(formation),
                          "PERMNO": int(i), "dec10": k, "formation_cap": float(weights[i]),
-                         "momentum": float(signal[i])} for i in members)
+                         "momentum": float(signal[i]), "momentum_winsor": float(winsor[i]),
+                         "z_score": float(z_score[i])} for i in members)
     return targets, pd.DataFrame(rows), counts
+
+
+# =============================================================================
+# 3. Daily security/cash accounting
+# =============================================================================
 
 
 def account_month(d, target_cap, carried=None, missing_terminal_return=0.0, exhausted=False):
@@ -210,11 +303,18 @@ def account_month(d, target_cap, carried=None, missing_terminal_return=0.0, exha
     return daily, summary, carry, ledger, event_rows, ending_nav == 0
 
 
+# =============================================================================
+# 4. Run all deciles and save outputs
+# =============================================================================
+
+
 def run_accounting(path, start, end, targets, out, tag):
     """Two explicit terminal-recovery assumptions, with complete base-case ledgers."""
     out = Path(out)
-    carry = {s: {k: {} for k in range(1, 11)} for s in ["base", "terminal_loss100"]}
-    exhausted = {s: {k: False for k in range(1, 11)} for s in carry}
+    _validate_parameters()
+    groups = range(1, GROUP_COUNT + 1)
+    carry = {s: {k: {} for k in groups} for s in TERMINAL_SCENARIOS}
+    exhausted = {s: {k: False for k in groups} for s in carry}
     daily_rows, monthly_rows, event_rows = [], [], []
     writer = None
     ledger_rows = 0
@@ -222,8 +322,8 @@ def run_accounting(path, start, end, targets, out, tag):
         for month, frame in read_months(path, start, end):
             if (month, 1) not in targets:
                 continue
-            for k in range(1, 11):
-                for scenario, terminal_return in [("base", 0.0), ("terminal_loss100", -1.0)]:
+            for k in groups:
+                for scenario, terminal_return in TERMINAL_SCENARIOS.items():
                     dd, sm, next_carry, ledger, ev, dead = account_month(
                         frame, targets[(month, k)], carry[scenario][k], terminal_return, exhausted[scenario][k])
                     carry[scenario][k], exhausted[scenario][k] = next_carry, dead
@@ -263,14 +363,14 @@ def run_accounting(path, start, end, targets, out, tag):
         for frequency, source, value in [("daily", dd[dd.scenario.eq(scenario)], "ret"),
                                          ("monthly", monthly, "mmret")]:
             legs = source.pivot(index="date", columns="dec10", values=value)
-            wml = pd.DataFrame({"LOS": legs[1], "WIN": legs[10], "WML": legs[10] - legs[1]})
+            wml = pd.DataFrame({"LOS": legs[1], "WIN": legs[GROUP_COUNT], "WML": legs[GROUP_COUNT] - legs[1]})
             wml.to_csv(out / f"A_wml_{frequency}_{tag}{suffix}.csv")
     summary = {"ledger_rows": ledger_rows,
                "maximum_leg_reconciliation_error": float(mm.reconciliation_error.abs().max()),
                "base_held_delisting_events_all_deciles": len(ev),
-               "base_held_delisting_events_WIN_LOS": int(ev.dec10.isin([1, 10]).sum()) if len(ev) else 0,
+               "base_held_delisting_events_WIN_LOS": int(ev.dec10.isin([1, GROUP_COUNT]).sum()) if len(ev) else 0,
                "base_missing_terminal_events_all_deciles": int(ev.missing_terminal.sum()) if len(ev) else 0,
-               "base_missing_terminal_events_WIN_LOS": int(ev.loc[ev.dec10.isin([1, 10]), "missing_terminal"].sum()) if len(ev) else 0,
+               "base_missing_terminal_events_WIN_LOS": int(ev.loc[ev.dec10.isin([1, GROUP_COUNT]), "missing_terminal"].sum()) if len(ev) else 0,
                "base_carry_out_security_months": int(mm.loc[mm.scenario.eq("base"), "carried_out_count"].sum()),
                "last_date": str(dd.date.max().date()),
                "base_unresolved_positions_at_sample_end": {str(k): carry["base"][k] for k in carry["base"] if carry["base"][k]}}
