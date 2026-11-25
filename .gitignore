@@ -1,0 +1,12 @@
+# New migration configuration only; research files are unchanged.
+# Explicit source allowlist. Notebook originals retain licensed-data outputs.
+*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/run_all.py
+!/code/
+!/code/*.py
+!/evaluation_and_fix_2024-26/
+!/evaluation_and_fix_2024-26/*.py
+# Do not force-add notebooks, data, results, manuscripts, archives or credentials.
