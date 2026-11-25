@@ -1,5 +1,4 @@
-# New migration configuration only; research files are unchanged.
-# Explicit source allowlist. Notebook originals retain licensed-data outputs.
+# Explicit source allowlist. Commit notebooks with outputs cleared.
 *
 !/.gitignore
 !/README.md
@@ -7,6 +6,15 @@
 !/run_all.py
 !/code/
 !/code/*.py
+!/code/1_build_momentum.ipynb
+!/code/2_strategies.ipynb
+!/code/3_skewt.ipynb
+!/code/4_costs_hedging_capacity.ipynb
+!/code/5_crash_hedge_significance.ipynb
+!/code/6_crowding_reversal.ipynb
+!/code/7_borrow_robustness.ipynb
+!/code/8_crash_model_winners.ipynb
+!/code/9_final_framework.ipynb
 !/evaluation_and_fix_2024-26/
 !/evaluation_and_fix_2024-26/*.py
-# Do not force-add notebooks, data, results, manuscripts, archives or credentials.
+# Keep data, executed copies, generated results, archives and credentials local.
