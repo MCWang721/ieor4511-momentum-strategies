@@ -1,0 +1,118 @@
+"""Run the integrated pipeline and tests, and compare frozen metrics with 11.16.
+
+Run this file from PyCharm with the project interpreter and no arguments.
+All logs and the machine-readable status are written under validation/.
+"""
+from pathlib import Path
+from datetime import datetime, timezone
+import argparse
+import hashlib
+import json
+import os
+import platform
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parent
+DEST = ROOT / "validation"
+
+
+def compare_main_metrics():
+    import pandas as pd
+    records = []
+    fields = {
+        "headline_1935-2023": ["Sharpe net"],
+        "headline_2006-2026": ["Sharpe net"],
+        "headline_2024-2026": ["Sharpe net"],
+        "selection_bootstrap": ["p adjusted (21d)", "p adjusted (63d)", "p adjusted (252d)"],
+        "capacity_candidates": ["capacity low ($M, 1-day trading)", "capacity high ($M, 5-day trading)"],
+    }
+    for sheet, columns in fields.items():
+        old = pd.read_excel(ROOT / "baseline/I_summary_20261116.xlsx", sheet_name=sheet, index_col=0)
+        new = pd.read_excel(ROOT / "code/output/I_summary.xlsx", sheet_name=sheet, index_col=0)
+        assert set(old.index) == set(new.index), f"Frozen candidates changed: {sheet}"
+        for name in old.index:
+            for metric in columns:
+                a, b = old.loc[name, metric], new.loc[name, metric]
+                records.append({"table": sheet, "strategy": name, "metric": metric,
+                    "baseline": a, "integrated": b, "change": b - a,
+                    "within_1e-8": bool((pd.isna(a) and pd.isna(b)) or abs(a-b) <= 1e-8)})
+    table = pd.DataFrame(records)
+    table.to_csv(DEST / "key_metric_comparison.csv", index=False)
+    assert len(table) == 112 and table["within_1e-8"].all(), "Frozen main metrics changed"
+    print(f"PASS: all 112 frozen net-Sharpe, adjusted-p and capacity comparisons; max absolute change "
+          f"{table.change.abs().max():.3g}", flush=True)
+    return {"comparisons": len(table), "max_absolute_change": float(table.change.abs().max())}
+
+
+def run_step(name, arguments, status):
+    start = time.monotonic()
+    env = os.environ.copy()
+    env.update(PYTHONIOENCODING="utf-8", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", NUMBA_NUM_THREADS="1")
+    for variable, folder in [("IPYTHONDIR", "ipython"), ("MPLCONFIGDIR", "matplotlib"), ("NUMBA_CACHE_DIR", "numba")]:
+        path = ROOT / ".runtime" / folder
+        path.mkdir(parents=True, exist_ok=True)
+        env[variable] = str(path)
+    command = [sys.executable, "-u", *[str(x) for x in arguments]]
+    print(f"\n=== {name} ===", flush=True)
+    with (DEST / f"{name}.log").open("w", encoding="utf-8") as log:
+        log.write("Command: " + json.dumps(command) + "\n\n")
+        process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        for line in process.stdout:
+            log.write(line)
+            print(line, end="", flush=True)
+        exit_code = process.wait()
+    step = {"name": name, "exit_code": exit_code, "elapsed_seconds": round(time.monotonic()-start, 3),
+            "command": command, "log": f"{name}.log"}
+    status["steps"].append(step)
+    (DEST / "validation_status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
+    print(f"{name}: exit={exit_code}, elapsed={step['elapsed_seconds']:.1f}s", flush=True)
+    if exit_code:
+        raise RuntimeError(f"{name} failed; see validation/{name}.log")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--skip-pipeline", action="store_true", help="explicitly reuse the completed A-K outputs")
+    args = parser.parse_args()
+    DEST.mkdir(exist_ok=True)
+    status = {"status": "RUNNING", "started_utc": datetime.now(timezone.utc).isoformat(),
+              "python": sys.version, "executable": sys.executable, "platform": platform.platform(),
+              "pipeline_requested": not args.skip_pipeline, "steps": []}
+    try:
+        h_input = ROOT / "code/output/H_turnover_monthly.csv"
+        if not h_input.is_file():
+            raise FileNotFoundError(
+                "Required original input code/output/H_turnover_monthly.csv is missing; "
+                "restore it from the original 11.16 ZIP before validation. No automatic generation is enabled.")
+        status["H_input"] = {"mode": "read_original_csv_only", "path": "code/output/H_turnover_monthly.csv",
+                             "bytes": h_input.stat().st_size,
+                             "sha256": hashlib.sha256(h_input.read_bytes()).hexdigest()}
+        run_step("environment_check", ["-m", "pip", "check"], status)
+        if not args.skip_pipeline:
+            run_step("run_all_A_K", [ROOT / "run_all.py"], status)
+        for filename in ["test_portfolio_accounting.py", "test_strategies.py", "test_momentum_figures.py",
+                         "test_timing_regimes.py", "test_capacity_sensitivity.py", "test_execution_costs.py",
+                         "verify_full_ledger.py"]:
+            run_step(filename.removesuffix(".py"), [ROOT / "code" / filename], status)
+        run_step("test_exploratory", [ROOT / "evaluation_and_fix_2024-26/test_exploratory.py"], status)
+        start = time.monotonic()
+        comparison = compare_main_metrics()
+        status["steps"].append({"name": "compare_main_metrics", "exit_code": 0,
+                                "elapsed_seconds": time.monotonic()-start, **comparison})
+        status["status"] = "PASS" if not args.skip_pipeline else "PASS_USING_EXISTING_PIPELINE_OUTPUTS"
+    except Exception as error:
+        status["status"] = "FAIL"
+        status["error"] = repr(error)
+        raise
+    finally:
+        status["finished_utc"] = datetime.now(timezone.utc).isoformat()
+        (DEST / "validation_status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
+    print(f"\nINTEGRATED VALIDATION: {status['status']}", flush=True)
+    print("Exploratory K scenarios do not replace the frozen main conclusion.", flush=True)
+
+
+if __name__ == "__main__":
+    main()

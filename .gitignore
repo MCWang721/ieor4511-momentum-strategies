@@ -2,8 +2,14 @@
 *
 !/.gitignore
 !/README.md
+!/README_ZH.md
+!/CHANGELOG.md
+!/.gitattributes
 !/requirements.txt
 !/run_all.py
+!/validate_all.py
+!/prepare_local_data.py
+!/make_source_bundle.py
 !/code/
 !/code/*.py
 !/code/1_build_momentum.ipynb
@@ -15,6 +21,15 @@
 !/code/7_borrow_robustness.ipynb
 !/code/8_crash_model_winners.ipynb
 !/code/9_final_framework.ipynb
+!/code/10_timing_decay_states.ipynb
+!/code/11_execution_capacity.ipynb
 !/evaluation_and_fix_2024-26/
 !/evaluation_and_fix_2024-26/*.py
+!/docs/
+!/docs/*.md
+!/docs/*.json
+!/provenance/
+!/provenance/sources.json
 # Keep data, executed copies, generated results, archives and credentials local.
+
+!/provenance/H_original_input.json

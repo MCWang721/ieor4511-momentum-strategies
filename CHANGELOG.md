@@ -1,0 +1,71 @@
+# Change log
+
+## 2026-11-27 - CX - original H input only
+
+- Created a separate version, `momentum_v1127_CX_originalH`, preserving the previous integrated folder and all previous source archives.
+- At the user's request, restored `code/output/H_turnover_monthly.csv` byte-for-byte from `momentum_priority1_fixed_20261116.zip` (1,213,646 stock-months).
+- Removed the H generation call and the `turnover_cache.py` helper. H now directly reads the supplied CSV. Both full-pipeline entry points report a missing original input before starting a long run; they never generate it.
+- The data-import script copies the supplied original CSV. Updated English and Chinese instructions to state this input requirement.
+- Main strategies, selection, exploratory K assumptions and all other numerical methods are unchanged. Fresh local PyCharm execution and numerical comparisons passed as recorded below.
+
+### Completed validation for original-H version
+
+- PASS: fresh local PyCharm `Integrated validation` run with this project's Python 3.12.14, no skip flag, observed exit code 0. A-K, both standalone scripts, eight test/verification entry points and 112 frozen-main comparisons completed.
+- PASS: H CSV SHA-256 `e7329f1264a4b267cb554efca7c92ea4878a13907f92b59fa4a67cae40c5b7da` and byte count 42,646,921 match the original ZIP and the run-start record. The file was unchanged throughout the run. Missing-input probes stopped with explicit errors and created no CSV.
+- H summary maximum absolute change: 1.44e-15 versus the previous integrated version; 1.21e-13 versus 11.16. These are floating-point differences below 1e-8 after restoring the original table.
+- All 112 main net-Sharpe, adjusted-p and capacity values are unchanged within 1e-8: maximum difference 1.19e-12 versus 11.16 and 0 versus the previous integrated version.
+- Compared K capacity/cost tables: maximum change 0. The two added analyses remain exploratory and the main selection remains frozen.
+- Checked H's direct read, missing-file behavior, original-file identity, all H summary sheets, main metrics, K tables and unchanged main-source files. No additional method defect was found in this scoped change. The requested behavior changes remove automatic H creation and report a missing original input before a long full run.
+- Updated both READMEs, the results document, provenance and the separate GitHub source package. The source importer restores the original H input explicitly; local data and the interpreter are excluded from the upload.
+
+## Earlier version history (H generation was subsequently removed above)
+
+
+## 2026-11-26 - CX - integrated version
+
+### Integration and frozen scope
+
+- Created `momentum_v1126_CX_integrated`; no supplied archive or earlier working version was overwritten.
+- Combined main's factor diagnostics and figure tests; BC-update's B significance tests and C repair diagnostics; ruocheng's J, timing module and tests; and the validated CX portability/cache repairs.
+- Preserved the main strategy, 14-candidate selection family, main cost convention and bootstrap rule in I. New K studies and repair variants remain exploratory.
+- Active code, comments and research reports are in English. A separate Chinese handover README was added at the user's request. Local historical evidence is retained unchanged under provenance and excluded from the source upload.
+
+### Verified inherited problems and repairs
+
+1. Previous-version fallback, subsequently removed at the user's request: H stopped when its supplied `H_turnover_monthly.csv` was absent. Added a raw-data rebuild helper and tested rebuilding in that earlier version. The current version restores the original input and uses direct reading only.
+2. Both standalone repair scripts used another contributor's absolute input path. Replaced them with the portable corrected versions and project-relative current B/C inputs.
+3. J used a separate, older B/C pair. It now reads the current integrated outputs; its real-data test no longer silently skips because that separate directory is missing.
+4. `run_all.py` covered only A-I. Added J and K, both standalone exploratory entry points, and automatic report-directory creation.
+5. The standalone design script's decade-volatility diagnostic could include the already observed recent extension. With SHOW_OOS false, all design diagnostics now use inputs cut at 2023-12-31. Common design samples are also enforced for BC's repair comparison: DM2016 design-period gross Sharpe changes from the unaligned 1.44 to 1.50 on the shared 1938-2009 dates, while the focus remains 1.47. This is sample alignment, not a strategy change.
+6. Fixed strategy-test working-directory assumptions so the tests can run from the project root in PyCharm. Kept true constant WML distinct from the vol-matched benchmark and inherited the initial-capital drawdown correction.
+
+- Removed unused alternate-language chart labels; the active English labels and all figure calculations are unchanged.
+
+### Requested exploratory additions
+
+- Added K and `execution_analysis.py`: participation limits 5%, 10%, 20%; execution horizons 1, 3, 5 sessions; fund sizes USD 10M, 100M, 500M.
+- Reproduce I's existing capacity convention before changing assumptions. Separately rebuild drifted, signed and netted stock orders from the full accounting ledger for cost scenarios.
+- Freeze month-end decisions, execute from the next session, and use preceding-month ADV and volatility. Record assumptions before inspecting K results in `docs/execution_protocol.json`.
+- Keep flat 10 bp charges constant across identical order baskets. Test zero impact and hypothetical transient-impact coefficients 0.25/0.5/1. Report priced coverage, locked orders, completion limits, and an identical common feasible basket.
+- Added two dedicated test files with hand calculations, missing-liquidity tails, cross-leg netting, future perturbation, conserved flat costs and real-data checks.
+
+### Resolved preflight corrections
+
+- An exact-equality assertion returned 199999.99999999997 for a hand result of 200000. Changed that assertion to an explicit floating-point comparison; the model and expected number were unchanged. Both new test entry points passed after this correction.
+- Replaced expected zero-ADV division warnings with a masked division; these orders remain unavailable and capacity/cost assumptions were not changed.
+- Preflight capacity reproduces the selected main strategy's 10% baseline: about USD 31.35M for one day and USD 156.74M for five days. Completed execution evidence and exact final numbers are recorded below.
+
+### Completed PyCharm validation
+
+- PASS: local PyCharm ran `validate_all.py` with the new project interpreter and no skip flag; the observed process exit code was zero.
+- Resolved environment setup failure in the previous integrated version: the first offline environment copy omitted prefix-level Jupyter templates. Restored shared resources, regenerated the local kernel specification and passed a lab HTML export smoke check before that version's successful complete rerun. The historical failed attempt remains in the previous local folder, `momentum_v1126_CX_integrated/validation/resolved_attempts/missing_jupyter_resources/`.
+- PASS: A-K, both standalone exploratory scripts, all eight test/verification entry points and full-ledger reconciliation. H rebuilt its missing cache from raw data.
+- PASS: all 112 frozen-main comparisons; largest absolute change 1.19e-12, below 1e-8. No main candidate or selection-rule change.
+- Capacity sensitivity, one/five days: 5% ADV = USD 15.674259M / 78.371295M; 10% = USD 31.348518M / 156.742590M; 20% = USD 62.697036M / 313.485181M.
+- Full K results and limits are in `docs/RESULTS.md`, `K_summary.xlsx` and the executed K report. Temporary-impact cost changes are model scenarios, not evidence of a new net-Sharpe improvement.
+
+## 2026-11-27 - CX - Chinese handover guide
+
+- Added `README_ZH.md` at the user's explicit request, preserving the English README.
+- Documented full-project versus source-only setup, both required archives, project-interpreter selection, complete versus skipped-pipeline validation, the immutable 11.16 benchmark copy and source-only export.
+- Included the Chinese guide in the source exporter and Git allowlist. Exported a separate handover source package, preserving the previous source folder and ZIP. No research formulas, data inputs or selection rules changed.
