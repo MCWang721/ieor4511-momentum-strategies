@@ -45,6 +45,16 @@ def test_newey_west():
     assert np.isclose(tr.newey_west_t(x, lags=0), simple)
 
 
+def test_held_weights_across_month_end():
+    dates = pd.to_datetime(["2020-01-30", "2020-01-31", "2020-02-03", "2020-02-04"])
+    weights = pd.DataFrame({"DM2016": [0.9, 0.2, 0.5, 0.7]}, index=dates)
+    days = dates[1:]
+    returns = pd.DataFrame({"DM2016": 0.0}, index=days)
+    market = pd.DataFrame({"mkt_excess": 0.0, "rf": 0.0, "Ib_bear": 0}, index=days)
+    _, avg, _ = tr.monthly_inputs(returns, weights, market)
+    assert np.allclose(avg["DM2016"], [0.9, (0.2 + 0.5) / 2])
+
+
 def test_gain_change_and_sweep():
     rng = np.random.default_rng(1)
     idx = pd.bdate_range("2000-01-03", periods=2520)
@@ -79,6 +89,7 @@ def test_real_data():
 def main():
     test_compound_and_drawdown()
     test_states()
+    test_held_weights_across_month_end()
     test_newey_west()
     test_gain_change_and_sweep()
     test_real_data()
