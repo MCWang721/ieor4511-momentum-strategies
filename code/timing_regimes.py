@@ -33,19 +33,22 @@ STATES = ["Bull", "Bear, falling", "Rebound"]
 # =============================================================================
 
 
-def load_inputs(b2_csv, c_csv, start="1935-01-01"):
+def load_inputs(b2_csv, c_csv, start="1935-01-01", *, full_weight_history=False):
     """Daily real-time returns and weights of the seven strategies, WML, market and bear indicator.
 
     Returns (returns, weights, market): returns and weights have one column per strategy; market has
     WML, mkt_excess, rf and Ib_bear. Rows start at `start` (the first day with real-time weights for every
-    rule plus a buffer, as in notebooks 2 and 3)."""
+    rule plus a buffer, as in notebooks 2 and 3). With full_weight_history, keep pre-sample
+    closing weights so the first evaluation day can use the previous trading day's decision."""
     b2 = pd.read_csv(b2_csv, index_col=0, parse_dates=True)
     c = pd.read_csv(c_csv, index_col=0, parse_dates=True)
     if not b2.index.equals(c.index):
         raise ValueError("B2 and C tables cover different days")
     src = {s: (b2 if s in B2_STRATS else c) for s in STRATS}
     returns = pd.DataFrame({s: src[s][f"r_{s}_realtime"] for s in STRATS}).loc[start:]
-    weights = pd.DataFrame({s: src[s][f"w_{s}_realtime"] for s in STRATS}).loc[start:]
+    weights = pd.DataFrame({s: src[s][f"w_{s}_realtime"] for s in STRATS})
+    if not full_weight_history:
+        weights = weights.loc[start:]
     market = b2[["WML_ret", "mkt_excess", "rf", "Ib_bear"]].rename(columns={"WML_ret": "WML"}).loc[start:]
     if returns.isna().any().any():
         raise ValueError(f"Missing real-time returns after {start}")
@@ -157,14 +160,15 @@ def compound(daily):
 
 
 def monthly_inputs(returns, weights, market):
-    """Monthly strategy returns, average daily weights, market excess return and ex-ante bear flag."""
+    """Monthly returns, average prior-close weights held on return days, market return and bear flag."""
     monthly = compound(returns)
     total = compound(market["mkt_excess"] + market["rf"])
     rf = compound(market["rf"])
     month = market.index.to_period("M")
     m = pd.DataFrame({"mkt_excess": total - rf,
                       "bear": market["Ib_bear"].groupby(month).first().to_timestamp("M").astype(int)})
-    avg_w = weights.groupby(weights.index.to_period("M")).mean().to_timestamp("M")
+    held_weights = weights.shift(1).reindex(returns.index)
+    avg_w = held_weights.groupby(held_weights.index.to_period("M")).mean().to_timestamp("M")
     return monthly, avg_w, m
 
 
@@ -213,7 +217,7 @@ def state_table(monthly, avg_w, states, ann=ANN_MONTHLY, lags=3):
                          "Sharpe (ann.)": r.mean() / r.std() * np.sqrt(ann) if len(r) > 1 else np.nan,
                          "Positive months %": (r > 0).mean() * 100,
                          "Worst month %": r.min() * 100,
-                         "Avg. position": avg_w.loc[idx, s].mean(),
+                         "Avg. held position": avg_w.loc[idx, s].mean(),
                          "vs WML %/month": d.mean() * 100,
                          "t vs WML (NW)": newey_west_t(d, lags) if s != "WML" else np.nan})
     return pd.DataFrame(rows).set_index(["State", "Strategy"])
