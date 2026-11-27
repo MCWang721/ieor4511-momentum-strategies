@@ -1,27 +1,27 @@
-"""
-D: Testing fixes to the Skew-t timing strategies.
+"""Exploratory skew-t signal variants; gross returns, not a main-strategy replacement.
 
-Reads outputs already produced by Notebooks B2 and C (no re-filtering needed):
-    B2_strategies_daily.csv  -> WML returns, market excess returns, bear indicator, benchmark positions
-    C_skewt_daily.csv        -> daily mu, sigma, rho, skew, risk (row t = state at close of t)
-
-Protocol: variants designed on 1935-2009, validated on 2010-2023, and the selected
-variant (SELECTED) fixed before the single out-of-sample run on 2024-2026.
+The recent extension (2024-2026) was seen during the broader project. Selection
+chronology in the incoming submission is unverified. The frozen main selection
+rule in Notebook I is unchanged. Inputs default to freshly generated project
+outputs, and outputs are written to a separate exploratory directory.
 """
 from pathlib import Path
+import argparse
 
 import numpy as np
 import pandas as pd
 
-OUT = Path(r"C:\Users\jdkwe\Downloads\4511")   # folder containing the B2 and C CSVs
+PROJECT = Path(__file__).resolve().parents[1]
+OUT = PROJECT / "code" / "output"
 W_MIN, W_MAX = -2.0, 4.0
 MIN_HIST = 252 * 5
 Z_WINDOW = 252 * 5          # trailing window for standardizing the signal
 OOS_START = "2024-01-01"
-SELECTED = "risk z-score | signed"   # chosen on design + validation, before the OOS run
-RUN_OOS = True              # out-of-sample evaluation: run once, report everything
+SELECTED = "risk z-score | signed"   # inherited exploratory focus; not the frozen main strategy
+RUN_OOS = True              # reproducible recent-extension evaluation; report all variants
 
-PERIODS = [("1935", "2009", "Design"), ("2010", "2023", "Validation")]
+PERIODS = [("1935", "2009", "Design (exploratory)"),
+           ("2010", "2023", "Historical validation (exploratory)")]
 
 
 # ---------------------------------------------------------------- helpers (from B2)
@@ -61,7 +61,8 @@ def perf(r, ann=252):
 
 # ---------------------------------------------------------------- data
 BENCH = {  # display name -> (file, column)
-    "WML (constant weight)": ("b2", "w_WML_realtime"),
+    "WML constant 1x": ("constant", None),
+    "WML vol-matched": ("b2", "w_WML_realtime"),
     "BS2015": ("b2", "w_BS2015_realtime"),
     "cdVol": ("b2", "w_cdVol_realtime"),
     "DM2016 (benchmark)": ("b2", "w_DM2016_realtime"),
@@ -77,7 +78,7 @@ def load():
     df = b2[["WML_ret", "mkt_excess", "Ib_bear"]].join(
         c[["sigma", "rho", "skew", "risk"]], how="inner")
     for name, (src, col) in BENCH.items():
-        df[name] = (b2 if src == "b2" else c)[col]
+        df[name] = 1.0 if src == "constant" else (b2 if src == "b2" else c)[col]
     df["rvwml"] = (np.log1p(df["WML_ret"]) ** 2).rolling(126).sum().shift(1) / 6
     return df
 
@@ -117,25 +118,37 @@ def build_positions(df):
 def evaluate(df, w):
     w = w.join(df[["DM2016 (benchmark)", "skt_risk_Ib (benchmark)"]])
     R = w.shift(1).mul(df["WML_ret"], axis=0)
-    return {label: pd.concat({s: perf(R.loc[a:z, s]) for s in w.columns}, axis=1).T.round(2)
-            for a, z, label in PERIODS}
+    tables = {}
+    for a, z, label in PERIODS:
+        common = R.loc[a:z].dropna()
+        table = pd.concat({s: perf(common[s]) for s in w.columns}, axis=1).T.round(2)
+        table["Observations"] = len(common)
+        table["Sample start"] = str(common.index.min().date())
+        table["Sample end"] = str(common.index.max().date())
+        tables[label] = table
+    return tables
 
 
 # ---------------------------------------------------------------- out-of-sample evaluation
+def max_drawdown(r):
+    """Conventional drawdown including the initial account value of one."""
+    cum = np.log1p(r.dropna()).cumsum()
+    return (1 - np.exp(-(cum.cummax().clip(lower=0) - cum).max())) * 100
+
+
 def evaluate_oos(df, w, start=OOS_START):
-    """All strategies on the OOS window, ordered: benchmarks, original Skew-t, selected, other variants."""
+    """All strategies on a common recent-extension sample; the function name is retained for compatibility."""
     variants = [SELECTED] + [c for c in w.columns if c != SELECTED]
     allw = df[list(BENCH)].join(w[variants])
-    R = allw.shift(1).mul(df["WML_ret"], axis=0).loc[start:]
-    pos = allw.loc[start:]
+    R = allw.shift(1).mul(df["WML_ret"], axis=0).loc[start:].dropna()
+    pos = allw.reindex(R.index)
     n_years = R.dropna(how="all").shape[0] / 252
 
     rows = {}
     for s in allw.columns:
         r = R[s].dropna()
         p = perf(r)
-        cum = np.log1p(r).cumsum()
-        p["Max DD %"] = (1 - np.exp(-(cum.cummax() - cum).max())) * 100
+        p["Max DD %"] = max_drawdown(r)
         p["Sharpe SE"] = np.sqrt((1 + 0.5 * p["Sharpe"] ** 2) / n_years)  # Lo (2002), iid
         p["Avg. pos."] = pos[s].mean()
         p["Days at limit %"] = ((pos[s] <= W_MIN) | (pos[s] >= W_MAX)).mean() * 100
@@ -153,7 +166,8 @@ def evaluate_oos(df, w, start=OOS_START):
 
 
 LATEX_NAMES = {
-    "WML (constant weight)": "WML (constant weight)",
+    "WML constant 1x": "WML constant 1x",
+    "WML vol-matched": "WML vol-matched",
     "BS2015": "Barroso--Santa-Clara (BS2015)",
     "cdVol": "Downside volatility (cdVol)",
     "DM2016 (benchmark)": "Daniel--Moskowitz (DM2016)",
@@ -163,7 +177,7 @@ LATEX_NAMES = {
     "risk (baseline)": r"$\text{risk}_t$ (baseline)",
     "risk (baseline) | signed": r"$\text{risk}_t$, signed",
     "risk z-score": r"$\text{risk}_t$ $z$-score",
-    "risk z-score | signed": r"$\text{risk}_t$ $z$-score, signed (selected)",
+    "risk z-score | signed": r"$\text{risk}_t$ $z$-score, signed (exploratory focus)",
     "rho only": r"$\rho_t$",
     "rho only | signed": r"$\rho_t$, signed",
     "rho z-score": r"$\rho_t$ $z$-score",
@@ -176,13 +190,13 @@ def to_latex(tbl, info, path):
     fmt = lambda v: f"${v:.2f}$" if v < 0 else f"{v:.2f}"
     n_bench = len(BENCH)
     lines = [r"\begin{table}[htbp]", r"\centering", r"\small",
-             r"\caption{Repaired Skew-$t$ Variants Out-of-Sample (Daily, 2024-01 to 2026-03)}",
+             r"\caption{Exploratory Skew-$t$ Variants, Gross Returns (Recent Extension, 2024-01 to 2026-03)}",
              r"\label{tab:oos_variants}", r"\vspace{2mm}", r"\resizebox{\linewidth}{!}{%",
              r"\begin{tabular}{lrrrrrr}", r"\toprule",
              r"\textbf{Strategy} & \textbf{Ann. Return (\%)} & \textbf{Ann. Vol (\%)} & \textbf{Sharpe} "
              r"& \textbf{Sortino} & \textbf{Max DD (\%)} & \textbf{Avg. Pos.} \\", r"\midrule"]
     for i, (name, row) in enumerate(tbl[cols].iterrows()):
-        if i in (4, n_bench, n_bench + 1):
+        if i in (5, n_bench, n_bench + 1):
             lines.append(r"\midrule")
         cells = [fmt(row[c]) for c in cols]
         if name == SELECTED:
@@ -191,13 +205,22 @@ def to_latex(tbl, info, path):
     lines += [r"\bottomrule", r"\end{tabular}}", r"\par\vspace{1mm}",
               r"\parbox{0.95\linewidth}{\footnotesize\textit{Notes:} "
               f"{info['days']} trading days. Real-time scaling and position limits as in "
-              r"Table~\ref{tab:oos_perf}. The selected variant was fixed before this evaluation. "
+              r"the project: expanding-window volatility scaling with weights clipped to [-2, 4]. "
+              r"No transaction or borrow costs. This extension is not an untouched holdout. "
               f"Approximate Sharpe-ratio standard error: {tbl['Sharpe SE'].median():.2f}." + "}",
               r"\end{table}"]
     Path(path).write_text("\n".join(lines), encoding="utf-8")
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input-dir", type=Path, default=OUT)
+    parser.add_argument("--output-dir", type=Path, default=Path(__file__).resolve().parent / "output")
+    args = parser.parse_args()
+    OUT = args.input_dir.resolve()
+    destination = args.output_dir.resolve()
+    destination.mkdir(parents=True, exist_ok=True)
+    print("EXPLORATORY: gross returns; recent extension is not an untouched holdout.")
     df = load()
     w = build_positions(df)
 
@@ -207,13 +230,13 @@ if __name__ == "__main__":
 
     if RUN_OOS:
         oos, info = evaluate_oos(df, w)
-        print(f"\n=== Out-of-sample {OOS_START} onward "
+        print(f"\n=== Recent extension (exploratory, gross) {OOS_START} onward "
               f"({info['days']} days, {info['years']:.2f} years, {info['bear_days']} bear-market days) ===")
         print(oos.round(2).to_string())
-        print(f"\nSelected vs DM2016: annualized return difference {info['ann_diff_vs_DM_%']:.2f}%, "
-              f"t-stat {info['t_diff_vs_DM']:.2f}, daily return correlation {info['corr_sel_DM']:.2f}")
-        oos.round(4).to_csv(OUT / "D_oos_performance.csv")
-        to_latex(oos, info, OUT / "D_oos_table.tex")
-        print(f"\nSaved D_oos_performance.csv and D_oos_table.tex to {OUT}")
+        print(f"\nExploratory focus vs DM2016: annualized return difference {info['ann_diff_vs_DM_%']:.2f}%, "
+              f"iid mean-return t-stat {info['t_diff_vs_DM']:.2f}, daily return correlation {info['corr_sel_DM']:.2f}")
+        oos.assign(Analysis_status="exploratory", Cost_convention="gross; no trading or borrow costs").round(4).to_csv(destination / "D_oos_performance.csv")
+        to_latex(oos, info, destination / "D_oos_table.tex")
+        print(f"\nSaved D_oos_performance.csv and D_oos_table.tex to {destination}")
 
-    w.to_csv(OUT / "D_variant_positions.csv")
+    w.to_csv(destination / "D_variant_positions.csv")
