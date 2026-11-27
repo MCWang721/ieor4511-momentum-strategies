@@ -12,7 +12,8 @@ import numpy as np
 import pandas as pd
 import strategy_core as sc
 
-OUT = Path("output")
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "code/output"
 CUTOFFS = ["1932-06-30", "1987-10-30", "2009-03-31", "2024-06-28"]
 
 
@@ -52,7 +53,7 @@ def test_hand_cases():
 
 
 def load():
-    return sc.load_daily_extended("../author_package", "../data", OUT / "A_wml_daily_12_2.csv")
+    return sc.load_daily_extended(ROOT / "author_package", ROOT / "data", OUT / "A_wml_daily_12_2.csv")
 
 
 def weights(df):
@@ -98,7 +99,7 @@ def test_perturbation(df, W, w, Ib):
 
 
 def test_hedge_no_lookahead(df):
-    ff = sc.load_ff_daily("../data").reindex(df.index)[["Mkt-RF", "SMB", "HML"]]
+    ff = sc.load_ff_daily(ROOT / "data").reindex(df.index)[["Mkt-RF", "SMB", "HML"]]
     B = sc.rolling_beta(df["WML"], ff)
     for cut in CUTOFFS:
         n = len(df.loc[:cut])

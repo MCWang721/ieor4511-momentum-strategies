@@ -54,7 +54,7 @@ MIN_CROSS_SECTION = 3  # Minimum stocks for a cross-sectional correlation.
 BATCH_SIZE = 1_000_000  # Ledger rows read per Parquet batch.
 REBUILD_TOLERANCE = 1e-9  # Maximum error when rebuilding decile returns from stock rows.
 DPI = 300  # PNG resolution; a vector PDF is saved as well.
-LANG = "en"  # Figure text: "en" (matches the notebook) or "zh".
+LANG = "en"  # English figure text, matching the project reporting convention.
 
 LEDGER_COLUMNS = [
     "date",  # Trading day.
@@ -86,35 +86,34 @@ DECILE_COLORS = ["#1f4e79", "#3475a7", "#6b9cc7", "#a3c2de", "#9a9a9a",
 
 TEXT = {
     "en": {
-        "time": "Date", "nav": "NAV (start = 1)", "freq_word": {"monthly": "monthly", "daily": "daily"},
+        "time": "Date",
+        "nav": "NAV (start = 1)",
+        "freq_word": {
+            "monthly": "monthly",
+            "daily": "daily"
+        },
         "nav_title": "12-2 momentum, value-weighted, formed monthly, {obs} returns, before costs",
-        "ls": "Long-short (D10 - D1)", "long": "Long (D10, winners)", "short": "Short (D1, losers)",
+        "ls": "Long-short (D10 - D1)",
+        "long": "Long (D10, winners)",
+        "short": "Short (D1, losers)",
         "ic_title": "{metric} of the 12-2 momentum signal, {obs} (mean {mean:.2%}, NW t = {t:.2f})",
-        "ic_bar": "{Obs} {metric}", "ic_cum": "Cumulative {metric}",
+        "ic_bar": "{Obs} {metric}",
+        "ic_cum": "Cumulative {metric}",
         "sort_title": "Decile sorting test ({obs} returns, before costs)",
         "final_title": "Final NAV of each decile ({obs} compounding, before costs)",
-        "final_x": "Momentum decile", "final_y": "Final NAV",
+        "final_x": "Momentum decile",
+        "final_y": "Final NAV",
         "curves_title": "NAV of the ten value-weighted momentum deciles (before costs)",
         "h_title": "IC by holding horizon",
-        "h_x": {"monthly": "Holding horizon (months)", "daily": "Holding horizon (trading days after formation)"},
+        "h_x": {
+            "monthly": "Holding horizon (months)",
+            "daily": "Holding horizon (trading days after formation)"
+        },
         "h_y": "Mean cross-sectional correlation (%)",
-        "low": "Low (D1)", "high": "High (D10)", "hl": "High-Low",
-    },
-    "zh": {
-        "time": "时间", "nav": "NAV（起点 = 1）", "freq_word": {"monthly": "月频", "daily": "日频"},
-        "nav_title": "12-2 动量 市值加权 每月调仓 {obs}复利净值走势（费前）",
-        "ls": "多空（D10 − D1）", "long": "多头（D10 赢家）", "short": "空头（D1 输家）",
-        "ic_title": "动量因子 {obs} {metric}（均值 {mean:.2%}，NW t = {t:.2f}）",
-        "ic_bar": "{Obs} {metric}", "ic_cum": "累计 {metric}",
-        "sort_title": "动量十分组排序检验（{obs}，费前）",
-        "final_title": "各分组最终 NAV（{obs}复利，费前）",
-        "final_x": "动量分组", "final_y": "最终 NAV",
-        "curves_title": "动量因子 10 组市值加权净值曲线（费前）",
-        "h_title": "因子有效期",
-        "h_x": {"monthly": "持有期（月）", "daily": "持有期（形成后交易日）"},
-        "h_y": "截面相关系数均值（%）",
-        "low": "Low (D1)", "high": "High (D10)", "hl": "High–Low",
-    },
+        "low": "Low (D1)",
+        "high": "High (D10)",
+        "hl": "High-Low"
+    }
 }
 
 
