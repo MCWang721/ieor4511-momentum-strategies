@@ -1,5 +1,7 @@
 # IEOR 4511 Momentum Strategies: Integrated Local Version
 
+For the group presentation, use the [five-slide speaking guide](docs/PRESENTATION.md). Notebook I selects the monthly strategy, J studies daily timing across regimes, and K prices alternative execution schedules.
+
 **Current H input policy:** use the original 11.16 `code/output/H_turnover_monthly.csv` without recalculation. The previous automatic-generation helper has been removed. Complete local PyCharm validation passed: A-K, both standalone scripts, eight test/verification entry points and 112 frozen-main comparisons. The H input's SHA-256 was unchanged by the run.
 
 This version integrates the 11.16 data package, `main`, `BC-update`, the ruocheng timing-state branch, and the separately validated portability repairs. The frozen main strategy remains **DM2016 with monthly updating**. The two new execution studies are **exploratory** and do not enter Notebook I's selection family.

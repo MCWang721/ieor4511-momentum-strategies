@@ -1,5 +1,12 @@
 # Change log
 
+## 2026-11-28 — Presentation handoff
+
+- Added a five-slide speaking guide with separate benchmarks for I and J and an execution-cost illustration from K.
+- Corrected J's input description and shortened its static interpretation. The integrated default reads the B2/C pair from code/output. Rebound months are classified retrospectively, and the split-year exercise cannot identify a publication effect.
+- Removed quoted single-security prices and returns reintroduced in Notebook I. The scenario calculation is preserved.
+- Reviewed against momentum_v1127 after PR #2 (9ccf4e3). Checked I's saved headline rows, recomputed J's period and state comparisons, and regenerated K from local base inputs. This handoff does not claim a new full A–K run.
+
 ## 2026-11-27 - CX - original H input only
 
 - Created a separate version, `momentum_v1127_CX_originalH`, preserving the previous integrated folder and all previous source archives.
