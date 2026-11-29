@@ -117,7 +117,7 @@ if __name__ == "__main__":
     for label, tbl in evaluate(df, w).items():
         print(f"\n=== {label} ===")
         print(tbl.to_string())
-    #w.to_csv(OUT / "D_variant_positions.csv")
+    w.to_csv(OUT / "D_variant_positions.csv")
     print("\n=== Positions 1935-2023 ===")
     ws = w.loc["1935":"2023"]
     diag = pd.DataFrame({
