@@ -33,3 +33,16 @@
 # Keep data/, results/, executed copies, archives and credentials local.
 # macOS resource-fork files created on external drives:
 ._*
+
+# Presentation application sources; derived/authorized data remain local.
+!/app/
+!/app/*.py
+!/app/*.md
+!/app/*.css
+!/app/requirements.txt
+!/.streamlit/
+!/.streamlit/config.toml
+
+# AppleDouble files re-included by the app rules above
+/app/._*
+/.streamlit/._*
