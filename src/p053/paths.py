@@ -18,8 +18,8 @@ def _folder(variable, default):
 
 
 DATA = _folder("P053_DATA_DIR", ROOT / "data")
-AUTHOR = _folder("P053_AUTHOR_DIR", DATA / "author_package")
-BASELINE = _folder("P053_BASELINE_DIR", DATA / "baseline")
+AUTHOR = _folder("P053_AUTHOR_DIR", ROOT / "data" / "author_package")    # independent of P053_DATA_DIR
+BASELINE = _folder("P053_BASELINE_DIR", ROOT / "data" / "baseline")       # independent of P053_DATA_DIR
 RESULTS = _folder("P053_RESULTS_DIR", ROOT / "results")
 REPORTS = RESULTS / "reports"          # HTML notebook reports and figures
 VALIDATION = RESULTS / "validation"    # validate_all.py logs and status
