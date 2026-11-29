@@ -1,0 +1,15 @@
+{
+  "original_zip": "momentum_priority1_fixed_20261116.zip",
+  "commits": {
+    "main": "acd540b3df88c2983d862924ef245029d04eea4c",
+    "BC-update": "a65687f028a0b235218d4f6386737eb2064bcd9e",
+    "ruocheng/d3-d4-timing-decay-states": "6628fa586de40dc2cadb28fd3b569c70b3b59823"
+  },
+  "prior_repairs": "momentum_v1126_CX",
+  "main_strategy": "DM2016, monthly rebalancing",
+  "main_selection_rule": "unchanged",
+  "new_analysis": "exploratory",
+  "parent_version": "momentum_v1126_CX_integrated",
+  "version": "momentum_v1127_CX_originalH",
+  "H_input_policy": "read_original_csv_only"
+}

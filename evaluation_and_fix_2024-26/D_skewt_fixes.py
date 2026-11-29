@@ -1,27 +1,27 @@
-"""
-D: Testing fixes to the Skew-t timing strategies.
+"""Exploratory skew-t signal variants; gross returns, not a main-strategy replacement.
 
-Reads outputs already produced by Notebooks B2 and C (no re-filtering needed):
-    output/B2_strategies_daily.csv  -> WML returns, market excess returns, bear indicator
-    output/C_skewt_daily.csv        -> daily mu, sigma, rho, skew, risk (row t = state at close of t)
-
-Discipline: choose variants using 1935-2009, validate on 2010-2023, and only then
-set SHOW_OOS = True to look at 2024-2026. Report every variant you tried.
+The recent extension (2024-2026) was seen during the broader project. Selection
+chronology in the incoming submission is unverified. The frozen main selection
+rule in Notebook I is unchanged. Inputs default to freshly generated project
+outputs, and outputs are written to a separate exploratory directory.
 """
 from pathlib import Path
+import argparse
 
 import numpy as np
 import pandas as pd
 
-OUT = Path(r"C:\Users\jdkwe\Downloads\4511")   # folder containing the B2 and C CSVs
+PROJECT = Path(__file__).resolve().parents[1]
+OUT = PROJECT / "code" / "output"
 W_MIN, W_MAX = -2.0, 4.0
 MIN_HIST = 252 * 5
 Z_WINDOW = 252 * 5          # trailing window for standardizing the signal
-SHOW_OOS = False            # keep False until variants are fixed
+SHOW_OOS = False            # design diagnostics only; use the companion script for recent results
 
-PERIODS = [("1935", "2009", "Design"), ("2010", "2023", "Validation")]
+PERIODS = [("1935", "2009", "Design (exploratory)"),
+           ("2010", "2023", "Historical validation (exploratory)")]
 if SHOW_OOS:
-    PERIODS.append(("2024", "2026", "Out-of-sample"))
+    PERIODS.append(("2024", "2026", "Recent extension (exploratory)"))
 
 
 # ---------------------------------------------------------------- helpers (from B2)
@@ -107,17 +107,32 @@ def evaluate(df, w):
     R = w.shift(1).mul(df["WML_ret"], axis=0)
     tables = {}
     for a, z, label in PERIODS:
-        tables[label] = pd.concat({s: perf(R.loc[a:z, s]) for s in w.columns}, axis=1).T.round(2)
+        common = R.loc[a:z].dropna()
+        table = pd.concat({s: perf(common[s]) for s in w.columns}, axis=1).T.round(2)
+        table["Observations"] = len(common)
+        table["Sample start"] = str(common.index.min().date())
+        table["Sample end"] = str(common.index.max().date())
+        tables[label] = table
     return tables
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input-dir", type=Path, default=OUT)
+    parser.add_argument("--output-dir", type=Path, default=Path(__file__).resolve().parent / "output")
+    args = parser.parse_args()
+    OUT = args.input_dir.resolve()
+    destination = args.output_dir.resolve()
+    destination.mkdir(parents=True, exist_ok=True)
+    print("EXPLORATORY: gross returns; recent extension is not an untouched holdout.")
     df = load()
+    if not SHOW_OOS:
+        df = df.loc[:"2023-12-31"]
     w = build_positions(df)
     for label, tbl in evaluate(df, w).items():
         print(f"\n=== {label} ===")
         print(tbl.to_string())
-    #w.to_csv(OUT / "D_variant_positions.csv")
+    w.to_csv(destination / "D_design_variant_positions.csv")
     print("\n=== Positions 1935-2023 ===")
     ws = w.loc["1935":"2023"]
     diag = pd.DataFrame({

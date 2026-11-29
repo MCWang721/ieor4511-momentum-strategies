@@ -1,4 +1,4 @@
-"""Execute A -> B -> C -> D -> E -> F -> G -> H -> I and export portable HTML reports. Run from any directory.
+"""Execute A-K and both standalone exploratory scripts; export portable HTML reports. Run from any directory.
 `python run_all.py --only A --figures-only` reruns only notebook A's setup cell and figure section."""
 
 import argparse
@@ -7,7 +7,19 @@ import os
 import sys
 import time
 import traceback
+import hashlib
+import json
+import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+for variable, directory in [("IPYTHONDIR", "ipython"), ("MPLCONFIGDIR", "matplotlib"),
+                            ("NUMBA_CACHE_DIR", "numba")]:
+    location = ROOT / ".runtime" / directory
+    location.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault(variable, str(location))
+os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 
 import matplotlib
 import nbformat
@@ -27,6 +39,7 @@ NOTEBOOKS = [  # Execution order: label and notebook file in code/.
     ("D", "4_costs_hedging_capacity.ipynb"), ("E", "5_crash_hedge_significance.ipynb"),
     ("F", "6_crowding_reversal.ipynb"), ("G", "7_borrow_robustness.ipynb"),
     ("H", "8_crash_model_winners.ipynb"), ("I", "9_final_framework.ipynb"),
+    ("J", "10_timing_decay_states.ipynb"), ("K", "11_execution_capacity.ipynb"),
 ]
 INLINE_BACKEND = "module://matplotlib_inline.backend_inline"  # Figures embedded in the notebook.
 FIGURE_TAGS = {"setup", "figures"}  # Cells run by --figures-only (notebook A).
@@ -99,6 +112,14 @@ def main():
     args = parser.parse_args()
     if args.figures_only and args.only != "A":
         parser.error("--figures-only requires --only A")
+    if args.only in (None, "H") and not (ROOT / "code/output/H_turnover_monthly.csv").is_file():
+        raise FileNotFoundError(
+            "Required original input code/output/H_turnover_monthly.csv is missing. "
+            "Copy it from the original momentum_priority1_fixed_20261116.zip, or import that archive "
+            "with prepare_local_data.py in a fresh source checkout. H does not generate this file.")
+    (ROOT / "result").mkdir(parents=True, exist_ok=True)
+    (ROOT / "validation").mkdir(exist_ok=True)
+    started = datetime.now(timezone.utc).isoformat()
     os.chdir(ROOT / "code")
     sys.path.insert(0, str(ROOT / "code"))
     for label, filename in NOTEBOOKS:
@@ -113,6 +134,17 @@ def main():
         html, _ = HTMLExporter().from_notebook_node(notebook)
         (ROOT / "result" / f"Notebook_{label}_corrected.html").write_text(html, encoding="utf-8")
         print(f"Completed {label} in {time.time()-start:.1f}s", flush=True)
+    if args.only is None:
+        for filename in ["D_skewt_fixes.py", "D_skewt_fixes_oos.py"]:
+            path = ROOT / "evaluation_and_fix_2024-26" / filename
+            print(f"Executing exploratory add-on: {filename}", flush=True)
+            subprocess.run([sys.executable, "-u", str(path)], cwd=ROOT, check=True)
+        (ROOT / "validation/latest_pipeline.json").write_text(json.dumps({
+            "status": "PASS", "started_utc": started,
+            "finished_utc": datetime.now(timezone.utc).isoformat(),
+            "notebooks": [label for label, _ in NOTEBOOKS],
+            "exploratory_addons": ["D_skewt_fixes.py", "D_skewt_fixes_oos.py"],
+            "main_strategy_selection": "unchanged"}, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":
