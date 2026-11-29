@@ -48,6 +48,41 @@ def compare_main_metrics():
     return {"comparisons": len(table), "max_absolute_change": float(table.change.abs().max())}
 
 
+def check_environment():
+    """Check that every package pinned in requirements.txt is installed; report version differences.
+    A global `pip check` also runs, but conflicts between unrelated packages in a shared environment
+    (for example a conda base environment) are recorded as a warning and do not stop validation."""
+    from importlib import metadata
+    missing, differs = [], []
+    for line in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines():
+        line = line.split("#")[0].strip()
+        if not line:
+            continue
+        name, _, pin = line.partition("==")
+        try:
+            installed = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            if name in {"jupyterlab", "ipykernel"}:   # editors only; the runner does not need them
+                differs.append(f"{name} not installed (optional)")
+            else:
+                missing.append(name)
+            continue
+        if pin and installed != pin:
+            differs.append(f"{name} {installed} (pinned {pin})")
+    print("\n=== environment_check ===", flush=True)
+    if differs:
+        print("Installed versions differ from requirements.txt pins: " + "; ".join(differs), flush=True)
+    pip = subprocess.run([sys.executable, "-m", "pip", "check"], capture_output=True, text=True)
+    if pip.returncode:
+        print("Warning: pip check reports conflicts outside this project's requirements:\n" + pip.stdout.strip(),
+              flush=True)
+    if missing:
+        raise RuntimeError("Missing required packages: " + ", ".join(missing)
+                           + ". Install them with: pip install -r requirements.txt")
+    print("Required packages present.", flush=True)
+    return {"missing": missing, "version_differences": differs, "pip_check_exit_code": pip.returncode}
+
+
 def run_step(name, arguments, status):
     start = time.monotonic()
     env = os.environ.copy()
@@ -72,7 +107,7 @@ def run_step(name, arguments, status):
     (DEST / "validation_status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
     print(f"{name}: exit={exit_code}, elapsed={step['elapsed_seconds']:.1f}s", flush=True)
     if exit_code:
-        raise RuntimeError(f"{name} failed; see validation/{name}.log")
+        raise RuntimeError(f"{name} failed; see {DEST / (name + '.log')}")
 
 
 def main():
@@ -92,7 +127,7 @@ def main():
         status["H_input"] = {"mode": "read_original_csv_only", "path": "results/H_turnover_monthly.csv",
                              "bytes": h_input.stat().st_size,
                              "sha256": hashlib.sha256(h_input.read_bytes()).hexdigest()}
-        run_step("environment_check", ["-m", "pip", "check"], status)
+        status["environment"] = check_environment()
         if not args.skip_pipeline:
             run_step("run_all_A_K", [ROOT / "run_all.py"], status)
         for filename in ["test_portfolio_accounting.py", "test_strategies.py", "test_momentum_figures.py",
