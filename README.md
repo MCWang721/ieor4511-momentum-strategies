@@ -24,8 +24,7 @@ results/              NOT committed, rebuilt by run_all.py: tables, caches, resu
 ```
 
 Large inputs can stay outside the repository: set `P053_DATA_DIR`, `P053_AUTHOR_DIR`, `P053_BASELINE_DIR` or
-`P053_RESULTS_DIR` (see `src/p053/paths.py`). If you used the previous layout, move `author_package/` and
-`baseline/` into `data/`, and move the contents of `code/output/` into `results/`.
+`P053_RESULTS_DIR` (see `src/p053/paths.py`).
 
 | Reported result | Notebook | Main output in `results/` |
 |---|---|---|

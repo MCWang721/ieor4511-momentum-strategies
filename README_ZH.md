@@ -11,7 +11,7 @@
 - `data/`（不上传）：CRSP、Fama-French，以及 `data/author_package/`、`data/baseline/`。
 - `results/`（不上传，可随时重建）：所有输出表格、缓存、`results/reports/` 报告和 `results/validation/` 校验记录。
 
-**从旧结构迁移：** 把本地的 `author_package/`、`baseline/` 移进 `data/`，把 `code/output/` 里的文件移进 `results/`。数据放在别处也可以，设置环境变量 `P053_DATA_DIR` 等即可（见 `src/p053/paths.py`）。
+数据也可以放在仓库外面，设置环境变量 `P053_DATA_DIR` 等即可（见 `src/p053/paths.py`）。
 
 适用版本：`momentum_v1127_CX_originalH`。
 
