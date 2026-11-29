@@ -1,6 +1,6 @@
 # Validated integration results
 
-Version: `momentum_v1127_CX_originalH`. Complete local PyCharm execution passed: A-K, both standalone exploratory scripts, eight test/verification entry points and all 112 frozen-main comparisons. Observed exit code: 0. Detailed evidence remains local in `validation/` and `INTEGRATION_REPORT.html`.
+Version: `momentum_v1127_CX_originalH`. Complete local PyCharm execution passed: A-K, both standalone exploratory scripts, eight test/verification entry points and all 112 frozen-main comparisons. Observed exit code: 0. Detailed evidence remains local in `results/validation/` and `INTEGRATION_REPORT.html`.
 
 ## Original H input
 

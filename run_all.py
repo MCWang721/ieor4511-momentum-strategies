@@ -14,6 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "src"))
+from p053.paths import RESULTS, REPORTS, VALIDATION
 for variable, directory in [("IPYTHONDIR", "ipython"), ("MPLCONFIGDIR", "matplotlib"),
                             ("NUMBA_CACHE_DIR", "numba")]:
     location = ROOT / ".runtime" / directory
@@ -34,11 +36,11 @@ from nbconvert import HTMLExporter
 # =============================================================================
 
 ROOT = Path(__file__).resolve().parent  # Project directory.
-NOTEBOOKS = [  # Execution order: label and notebook file in code/.
-    ("A", "1_build_momentum.ipynb"), ("B", "2_strategies.ipynb"), ("C", "3_skewt.ipynb"),
-    ("D", "4_costs_hedging_capacity.ipynb"), ("E", "5_crash_hedge_significance.ipynb"),
-    ("F", "6_crowding_reversal.ipynb"), ("G", "7_borrow_robustness.ipynb"),
-    ("H", "8_crash_model_winners.ipynb"), ("I", "9_final_framework.ipynb"),
+NOTEBOOKS = [  # Execution order: label and notebook file in notebooks/.
+    ("A", "01_build_momentum.ipynb"), ("B", "02_strategies.ipynb"), ("C", "03_skewt.ipynb"),
+    ("D", "04_costs_hedging_capacity.ipynb"), ("E", "05_crash_hedge_significance.ipynb"),
+    ("F", "06_crowding_reversal.ipynb"), ("G", "07_borrow_robustness.ipynb"),
+    ("H", "08_crash_model_winners.ipynb"), ("I", "09_final_framework.ipynb"),
     ("J", "10_timing_decay_states.ipynb"), ("K", "11_execution_capacity.ipynb"),
 ]
 INLINE_BACKEND = "module://matplotlib_inline.backend_inline"  # Figures embedded in the notebook.
@@ -112,34 +114,33 @@ def main():
     args = parser.parse_args()
     if args.figures_only and args.only != "A":
         parser.error("--figures-only requires --only A")
-    if args.only in (None, "H") and not (ROOT / "code/output/H_turnover_monthly.csv").is_file():
+    if args.only in (None, "H") and not (RESULTS / "H_turnover_monthly.csv").is_file():
         raise FileNotFoundError(
-            "Required original input code/output/H_turnover_monthly.csv is missing. "
+            "Required original input results/H_turnover_monthly.csv is missing. "
             "Copy it from the original momentum_priority1_fixed_20261116.zip, or import that archive "
             "with prepare_local_data.py in a fresh source checkout. H does not generate this file.")
-    (ROOT / "result").mkdir(parents=True, exist_ok=True)
-    (ROOT / "validation").mkdir(exist_ok=True)
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    VALIDATION.mkdir(parents=True, exist_ok=True)
     started = datetime.now(timezone.utc).isoformat()
-    os.chdir(ROOT / "code")
-    sys.path.insert(0, str(ROOT / "code"))
+    os.chdir(ROOT / "notebooks")
     for label, filename in NOTEBOOKS:
         if args.only and args.only != label:
             continue
         start = time.time()
         print(f"Executing {label}: {filename}", flush=True)
-        path = ROOT / "code" / filename
+        path = ROOT / "notebooks" / filename
         notebook = nbformat.read(path, as_version=4)
         execute(notebook, path, FIGURE_TAGS if args.figures_only else None)
         nbformat.write(notebook, path)
         html, _ = HTMLExporter().from_notebook_node(notebook)
-        (ROOT / "result" / f"Notebook_{label}_corrected.html").write_text(html, encoding="utf-8")
+        (REPORTS / f"Notebook_{label}_corrected.html").write_text(html, encoding="utf-8")
         print(f"Completed {label} in {time.time()-start:.1f}s", flush=True)
     if args.only is None:
         for filename in ["D_skewt_fixes.py", "D_skewt_fixes_oos.py"]:
-            path = ROOT / "evaluation_and_fix_2024-26" / filename
+            path = ROOT / "scripts/exploratory_skewt_repair" / filename
             print(f"Executing exploratory add-on: {filename}", flush=True)
             subprocess.run([sys.executable, "-u", str(path)], cwd=ROOT, check=True)
-        (ROOT / "validation/latest_pipeline.json").write_text(json.dumps({
+        (VALIDATION / "latest_pipeline.json").write_text(json.dumps({
             "status": "PASS", "started_utc": started,
             "finished_utc": datetime.now(timezone.utc).isoformat(),
             "notebooks": [label for label, _ in NOTEBOOKS],

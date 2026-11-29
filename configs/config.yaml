@@ -1,0 +1,39 @@
+# Reference record of the frozen research design (p053).
+# The parameter cells at the top of each notebook are the values the code uses.
+# If a parameter changes, change the notebook and this file together, and rerun validate_all.py.
+
+sample:
+  daily_history: 1927-01-03 to 2026-03-31      # authors' series to 2023-12, our CRSP construction from 2024-01
+  selection_window: 1935-01-01 to 2023-12-31   # real-time weights need five years of history
+  own_crsp_window: 2006-03-01 to 2026-03-31    # actual turnover, borrow and capacity
+  recent_extension: 2024-01-01 to 2026-03-31   # reported, never used for selection; not an untouched holdout
+
+portfolio:
+  signal: 12-2 momentum (months t-12 to t-2)
+  legs: top and bottom decile, value-weighted, monthly re-sort
+  delisting: CRSP delisting returns included
+
+selected_strategy:
+  name: DM2016, monthly rebalancing
+  variance_window_days: 126
+  bear_window_days: 504
+  weight_limits: [-2.0, 4.0]
+  min_history_days: 1260            # 252 x 5
+  scaling: real-time, to market volatility
+
+costs:
+  trading_bp_per_dollar: 10
+  borrow_loser_leg_annual: 0.015
+  borrow_winner_leg_annual: 0.005
+  hedge_bp_per_dollar: 1
+
+inference:
+  bootstrap: circular block, 2000 draws, seed 0
+  block_lengths_days: [21, 63, 252]
+  candidates_in_selection_family: 14
+
+capacity:
+  participation_of_adv: 0.10
+  trading_days: [1, 5]
+
+random_seed: 0

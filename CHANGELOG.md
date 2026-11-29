@@ -1,5 +1,17 @@
 # Change log
 
+## 2026-11-29 - repository restructure (no method changes)
+
+- Moved reusable modules from `code/` into the importable package `src/p053/`; added `src/p053/paths.py` as the single
+  source of project folders (with `P053_*_DIR` environment overrides) and `pyproject.toml`.
+- Moved notebooks to `notebooks/` with two-digit names (01-11), tests to `tests/`, and the data-import, bundling and
+  exploratory skew-t scripts to `scripts/`.
+- Generated outputs move from `code/output/` and `result/` to `results/` (`results/reports/`, `results/validation/`);
+  local inputs `author_package/` and `baseline/` move under `data/`.
+- Added `configs/config.yaml` (reference record of the frozen design) and `report/`.
+- Normalized committed line endings to LF, as `.gitattributes` already declared.
+- Only imports and paths changed; strategy code, parameters and the selection rule are unchanged.
+
 ## 2026-11-28 — Presentation handoff
 
 - Added a five-slide speaking guide with separate benchmarks for I and J and an execution-cost illustration from K.

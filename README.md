@@ -1,8 +1,49 @@
 # IEOR 4511 Momentum Strategies: Integrated Local Version
 
+## Repository layout (restructured 2026-11-29)
+
+```
+README.md, README_ZH.md, CHANGELOG.md
+pyproject.toml        package metadata (pip install -e ".[dev]"); exact pins in requirements.txt
+run_all.py            one command reruns notebooks A-K and the exploratory scripts
+validate_all.py       full rerun + tests + 112 frozen-result comparisons
+configs/config.yaml   reference record of the frozen design and parameters
+src/p053/             importable package with all reusable logic
+    paths.py            every folder the project reads or writes (overridable by environment variables)
+    strategy_core.py    signals, real-time scaling, costs, hedges, bootstrap
+    skewt_core.py       score-driven skewed-t filter
+    portfolio_accounting.py, momentum_figures.py, timing_regimes.py, execution_analysis.py
+notebooks/            01_build_momentum.ipynb ... 11_execution_capacity.ipynb (A-K, run in order)
+tests/                test_*.py and verify_full_ledger.py
+scripts/              prepare_local_data.py, make_source_bundle.py, exploratory_skewt_repair/
+docs/                 presentation guide, integration notes, results, execution protocol
+report/               final write-up and slides
+provenance/           source commits and input hashes
+data/                 NOT committed: CRSP parquet, Fama-French files, data/author_package/, data/baseline/
+results/              NOT committed, rebuilt by run_all.py: tables, caches, results/reports/, results/validation/
+```
+
+Large inputs can stay outside the repository: set `P053_DATA_DIR`, `P053_AUTHOR_DIR`, `P053_BASELINE_DIR` or
+`P053_RESULTS_DIR` (see `src/p053/paths.py`). If you used the previous layout, move `author_package/` and
+`baseline/` into `data/`, and move the contents of `code/output/` into `results/`.
+
+| Reported result | Notebook | Main output in `results/` |
+|---|---|---|
+| Momentum portfolios, ledger checks | A `01_build_momentum` | `A_wml_daily_12_2.csv`, `A_holdings_daily_12_2.parquet` |
+| Timing strategies (BS2015, cdVol, DM2016) | B `02_strategies` | `B2_strategies_daily.csv`, `B2_summary.xlsx` |
+| Skew-t timing and repair | C `03_skewt` | `C_skewt_daily.csv`, `C_summary.xlsx` |
+| Costs, decay, hedging, capacity | D `04_costs_hedging_capacity` | `D_summary.xlsx` |
+| Crash anatomy, hedge + timing, significance | E `05_crash_hedge_significance` | `E_summary.xlsx` |
+| Crowding and reversal | F `06_crowding_reversal` | `F_summary.xlsx` |
+| Borrow and robustness | G `07_borrow_robustness` | `G_summary.xlsx` |
+| Crash model, winner-only, turnover crowding | H `08_crash_model_winners` | `H_summary.xlsx` |
+| **Final framework and headline table** | I `09_final_framework` | `I_summary.xlsx`, `I_net_returns_daily.csv` |
+| Timing decay and market states | J `10_timing_decay_states` | `J_*` tables |
+| Execution capacity and costs (exploratory) | K `11_execution_capacity` | `K_summary.xlsx` |
+
 For the group presentation, use the [five-slide speaking guide](docs/PRESENTATION.md). Notebook I selects the monthly strategy, J studies daily timing across regimes, and K prices alternative execution schedules.
 
-**Current H input policy:** use the original 11.16 `code/output/H_turnover_monthly.csv` without recalculation. The previous automatic-generation helper has been removed. Complete local PyCharm validation passed: A-K, both standalone scripts, eight test/verification entry points and 112 frozen-main comparisons. The H input's SHA-256 was unchanged by the run.
+**Current H input policy:** use the original 11.16 `results/H_turnover_monthly.csv` without recalculation. The previous automatic-generation helper has been removed. Complete local PyCharm validation passed: A-K, both standalone scripts, eight test/verification entry points and 112 frozen-main comparisons. The H input's SHA-256 was unchanged by the run.
 
 This version integrates the 11.16 data package, `main`, `BC-update`, the ruocheng timing-state branch, and the separately validated portability repairs. The frozen main strategy remains **DM2016 with monthly updating**. The two new execution studies are **exploratory** and do not enter Notebook I's selection family.
 
@@ -12,7 +53,7 @@ Open this **extracted project directory**, not an individual file inside a ZIP. 
 
 1. Select the existing interpreter `.venv/Scripts/python.exe` in the project. The prepared local environment uses Python 3.12.14 and the exact `requirements.txt` pins. The interpreter belongs to this project; other projects can retain their own Python versions.
 2. Run the shared local configuration **Integrated validation**. It runs `validate_all.py` from the project root, executing A-K, the two standalone exploratory scripts, the required tests, new tests, full-ledger verification, and comparison with 11.16.
-3. Execution logs and the final status are in `validation/validation_status.json`. Regenerated notebook reports are in `result/Notebook_A_corrected.html` through `Notebook_K_corrected.html`.
+3. Execution logs and the final status are in `results/validation/validation_status.json`. Regenerated notebook reports are in `results/reports/Notebook_A_corrected.html` through `Notebook_K_corrected.html`.
 
 For a faster rerun of the two new studies, select **Execution scenarios only**, or run `run_all.py --only K` after the upstream outputs exist. The runner includes J as well as K; neither is omitted from the default full pipeline.
 
@@ -32,16 +73,16 @@ py -3.12 -m venv .venv
 |---|---|
 | `run_all.py` | Execute A-K and both standalone exploratory entry points; export HTML. |
 | `validate_all.py` | End-to-end execution, eight test/verification entry points, 112 frozen metric comparisons. |
-| `code/1_...ipynb` through `9_...ipynb` | Main accounting, strategies, skew-t, costs, crash analysis, robustness and frozen final framework. |
-| `code/10_timing_decay_states.ipynb` | J: timing-gain changes and attribution by market state, now using the corrected current B/C outputs. |
-| `code/11_execution_capacity.ipynb` | K: 5/10/20% ADV capacity and 1/3/5-day execution-cost scenarios (exploratory). |
-| `code/execution_analysis.py` | Reusable capacity, stock-order, liquidity and execution-cost calculations. |
-| `code/test_capacity_sensitivity.py` | Hand cases, missing-liquidity tails, original-I reproduction and capacity sensitivity. |
-| `code/test_execution_costs.py` | Cost arithmetic, netting, conserved flat charges, future perturbation and real-data feasibility. |
-| `evaluation_and_fix_2024-26/` | Portable exploratory design/recent scripts and regression checks. |
-| `data/`, `author_package/`, `baseline/` | Local inputs from the authorized original ZIP; not part of the source upload. |
-| `code/output/H_turnover_monthly.csv` | Required original 11.16 input; read directly and never generated by H. Its source and SHA-256 are in `provenance/H_original_input.json`. |
-| Other `code/output/` files, `result/`, `validation/` | Other supplied caches, generated tables, notebook reports and verification evidence. |
+| `notebooks/01_...ipynb` through `09_...ipynb` | Main accounting, strategies, skew-t, costs, crash analysis, robustness and frozen final framework. |
+| `notebooks/10_timing_decay_states.ipynb` | J: timing-gain changes and attribution by market state, now using the corrected current B/C outputs. |
+| `notebooks/11_execution_capacity.ipynb` | K: 5/10/20% ADV capacity and 1/3/5-day execution-cost scenarios (exploratory). |
+| `src/p053/execution_analysis.py` | Reusable capacity, stock-order, liquidity and execution-cost calculations. |
+| `tests/test_capacity_sensitivity.py` | Hand cases, missing-liquidity tails, original-I reproduction and capacity sensitivity. |
+| `tests/test_execution_costs.py` | Cost arithmetic, netting, conserved flat charges, future perturbation and real-data feasibility. |
+| `scripts/exploratory_skewt_repair/` | Portable exploratory design/recent scripts and regression checks. |
+| `data/` (including `data/author_package/` and `data/baseline/`) | Local inputs from the authorized original ZIP; not part of the source upload. |
+| `results/H_turnover_monthly.csv` | Required original 11.16 input; read directly and never generated by H. Its source and SHA-256 are in `provenance/H_original_input.json`. |
+| Other `results/` files, `results/reports/`, `results/validation/` | Other supplied caches, generated tables, notebook reports and verification evidence. |
 | `provenance/original_submission/` | Unchanged supplemental evidence for reproduction; not an active entry point or upload source. |
 | `docs/execution_protocol.json` | Assumptions recorded before inspecting the new execution-study results. |
 
@@ -58,18 +99,18 @@ The zero-impact case must show identical flat costs for identical quantities. Mo
 The complete local directory already contains the input data. Local PyCharm run configurations are included only in the full directory; in a source-only checkout, run validate_all.py directly or create a corresponding IDE configuration. A new source-only checkout needs the authorized archives:
 
 ```powershell
-python prepare_local_data.py --base "C:\path\momentum_priority1_fixed_20261116.zip" --supplement "C:\path\evaluation_and_fix_2024-26-20261127T020703Z-1-001.zip"
+python scripts/prepare_local_data.py --base "C:\path\momentum_priority1_fixed_20261116.zip" --supplement "C:\path\evaluation_and_fix_2024-26-20261127T020703Z-1-001.zip"
 python validate_all.py
 ```
 
-The importer checks paths and existing-file CRCs, excludes macOS metadata, and does not replace source code or different existing inputs. It also imports the original I summary for frozen-metric comparison. H reads the original `code/output/H_turnover_monthly.csv` directly. If it is missing, restore it from the 11.16 archive; no automatic generation is enabled. After changing input data, use a new version and review the corresponding caches; the new K liquidity cache validates its raw-source SHA-256. The required H input must still be supplied explicitly.
+The importer checks paths and existing-file CRCs, excludes macOS metadata, and does not replace source code or different existing inputs. It also imports the original I summary for frozen-metric comparison. H reads the original `results/H_turnover_monthly.csv` directly. If it is missing, restore it from the 11.16 archive; no automatic generation is enabled. After changing input data, use a new version and review the corresponding caches; the new K liquidity cache validates its raw-source SHA-256. The required H input must still be supplied explicitly.
 
 ## Prepare the GitHub-style upload
 
 ```powershell
-python make_source_bundle.py
+python scripts/make_source_bundle.py
 ```
 
-This creates a separate source tree and ZIP beside the full project. The layout follows the existing repository: root entry points, dependency pins, `code/` notebooks/modules/tests, and `evaluation_and_fix_2024-26/`. English documentation, the change log and protocol/provenance metadata are also included. Notebook outputs and attachments are cleared. Data, author files, results, raw evidence, `.venv`, IDE files and caches remain local. Existing output destinations are never overwritten.
+This creates a separate source tree and ZIP beside the full project. The layout follows the existing repository: root entry points, dependency pins, `src/p053/` modules, `notebooks/`, `tests/`, `scripts/`, `configs/` and `report/`. English documentation, the change log and protocol/provenance metadata are also included. Notebook outputs and attachments are cleared. Data, author files, results, raw evidence, `.venv`, IDE files and caches remain local. Existing output destinations are never overwritten.
 
 See `CHANGELOG.md` for inherited fixes, newly repaired problems, numerical changes and actual validation status. A successful execution does not re-establish the chronology of the original exploratory selection or turn the already observed recent extension into an untouched holdout.

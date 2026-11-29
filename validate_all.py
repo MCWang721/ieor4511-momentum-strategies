@@ -15,7 +15,9 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parent
-DEST = ROOT / "validation"
+sys.path.insert(0, str(ROOT / "src"))
+from p053.paths import BASELINE, RESULTS, VALIDATION
+DEST = VALIDATION
 
 
 def compare_main_metrics():
@@ -29,8 +31,8 @@ def compare_main_metrics():
         "capacity_candidates": ["capacity low ($M, 1-day trading)", "capacity high ($M, 5-day trading)"],
     }
     for sheet, columns in fields.items():
-        old = pd.read_excel(ROOT / "baseline/I_summary_20261116.xlsx", sheet_name=sheet, index_col=0)
-        new = pd.read_excel(ROOT / "code/output/I_summary.xlsx", sheet_name=sheet, index_col=0)
+        old = pd.read_excel(BASELINE / "I_summary_20261116.xlsx", sheet_name=sheet, index_col=0)
+        new = pd.read_excel(RESULTS / "I_summary.xlsx", sheet_name=sheet, index_col=0)
         assert set(old.index) == set(new.index), f"Frozen candidates changed: {sheet}"
         for name in old.index:
             for metric in columns:
@@ -49,7 +51,7 @@ def compare_main_metrics():
 def run_step(name, arguments, status):
     start = time.monotonic()
     env = os.environ.copy()
-    env.update(PYTHONIOENCODING="utf-8", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", NUMBA_NUM_THREADS="1")
+    env.update(PYTHONPATH=str(ROOT / "src"), PYTHONIOENCODING="utf-8", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", NUMBA_NUM_THREADS="1")
     for variable, folder in [("IPYTHONDIR", "ipython"), ("MPLCONFIGDIR", "matplotlib"), ("NUMBA_CACHE_DIR", "numba")]:
         path = ROOT / ".runtime" / folder
         path.mkdir(parents=True, exist_ok=True)
@@ -77,17 +79,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-pipeline", action="store_true", help="explicitly reuse the completed A-K outputs")
     args = parser.parse_args()
-    DEST.mkdir(exist_ok=True)
+    DEST.mkdir(parents=True, exist_ok=True)
     status = {"status": "RUNNING", "started_utc": datetime.now(timezone.utc).isoformat(),
               "python": sys.version, "executable": sys.executable, "platform": platform.platform(),
               "pipeline_requested": not args.skip_pipeline, "steps": []}
     try:
-        h_input = ROOT / "code/output/H_turnover_monthly.csv"
+        h_input = RESULTS / "H_turnover_monthly.csv"
         if not h_input.is_file():
             raise FileNotFoundError(
-                "Required original input code/output/H_turnover_monthly.csv is missing; "
+                "Required original input results/H_turnover_monthly.csv is missing; "
                 "restore it from the original 11.16 ZIP before validation. No automatic generation is enabled.")
-        status["H_input"] = {"mode": "read_original_csv_only", "path": "code/output/H_turnover_monthly.csv",
+        status["H_input"] = {"mode": "read_original_csv_only", "path": "results/H_turnover_monthly.csv",
                              "bytes": h_input.stat().st_size,
                              "sha256": hashlib.sha256(h_input.read_bytes()).hexdigest()}
         run_step("environment_check", ["-m", "pip", "check"], status)
@@ -96,8 +98,8 @@ def main():
         for filename in ["test_portfolio_accounting.py", "test_strategies.py", "test_momentum_figures.py",
                          "test_timing_regimes.py", "test_capacity_sensitivity.py", "test_execution_costs.py",
                          "verify_full_ledger.py"]:
-            run_step(filename.removesuffix(".py"), [ROOT / "code" / filename], status)
-        run_step("test_exploratory", [ROOT / "evaluation_and_fix_2024-26/test_exploratory.py"], status)
+            run_step(filename.removesuffix(".py"), [ROOT / "tests" / filename], status)
+        run_step("test_exploratory", [ROOT / "tests/test_exploratory.py"], status)
         start = time.monotonic()
         comparison = compare_main_metrics()
         status["steps"].append({"name": "compare_main_metrics", "exit_code": 0,

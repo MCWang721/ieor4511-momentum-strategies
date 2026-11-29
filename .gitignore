@@ -1,35 +1,35 @@
 # Explicit source allowlist. Commit notebooks with outputs cleared.
 *
 !/.gitignore
+!/.gitattributes
 !/README.md
 !/README_ZH.md
 !/CHANGELOG.md
-!/.gitattributes
+!/pyproject.toml
 !/requirements.txt
 !/run_all.py
 !/validate_all.py
-!/prepare_local_data.py
-!/make_source_bundle.py
-!/code/
-!/code/*.py
-!/code/1_build_momentum.ipynb
-!/code/2_strategies.ipynb
-!/code/3_skewt.ipynb
-!/code/4_costs_hedging_capacity.ipynb
-!/code/5_crash_hedge_significance.ipynb
-!/code/6_crowding_reversal.ipynb
-!/code/7_borrow_robustness.ipynb
-!/code/8_crash_model_winners.ipynb
-!/code/9_final_framework.ipynb
-!/code/10_timing_decay_states.ipynb
-!/code/11_execution_capacity.ipynb
-!/evaluation_and_fix_2024-26/
-!/evaluation_and_fix_2024-26/*.py
+!/configs/
+!/configs/*.yaml
+!/src/
+!/src/p053/
+!/src/p053/*.py
+!/notebooks/
+!/notebooks/*.ipynb
+!/tests/
+!/tests/*.py
+!/scripts/
+!/scripts/*.py
+!/scripts/exploratory_skewt_repair/
+!/scripts/exploratory_skewt_repair/*.py
+!/report/
+!/report/*.md
 !/docs/
 !/docs/*.md
 !/docs/*.json
 !/provenance/
 !/provenance/sources.json
-# Keep data, executed copies, generated results, archives and credentials local.
-
 !/provenance/H_original_input.json
+# Keep data/, results/, executed copies, archives and credentials local.
+# macOS resource-fork files created on external drives:
+._*
