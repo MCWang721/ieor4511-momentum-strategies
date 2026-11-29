@@ -13,11 +13,8 @@ ROOT_FILES = {"README.md", "CHANGELOG.md", "requirements.txt", ".gitignore", ".g
 
 def source_paths():
     files = [ROOT / name for name in sorted(ROOT_FILES)]
-    chinese_guide = ROOT / "README_ZH.md"
-    if chinese_guide.is_file():
-        files.append(chinese_guide)
     for folder, pattern in [("src/p053", "*.py"), ("notebooks", "*.ipynb"), ("tests", "*.py"),
-                            ("scripts", "**/*.py"), ("configs", "*.yaml"), ("report", "*.md")]:
+                            ("scripts", "**/*.py"), ("configs", "*.yaml"), ("report", ".gitkeep")]:
         files += sorted(p for p in (ROOT / folder).glob(pattern) if not p.name.startswith("._"))
     files += sorted(p for p in (ROOT / "docs").iterdir() if p.suffix in {".md", ".json"})
     files += [ROOT / "provenance/sources.json", ROOT / "provenance/H_original_input.json"]

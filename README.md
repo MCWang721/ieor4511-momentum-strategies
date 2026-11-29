@@ -3,7 +3,7 @@
 ## Repository layout (restructured 2026-11-29)
 
 ```
-README.md, README_ZH.md, CHANGELOG.md
+README.md, CHANGELOG.md
 pyproject.toml        package metadata (pip install -e ".[dev]"); exact pins in requirements.txt
 run_all.py            one command reruns notebooks A-K and the exploratory scripts
 validate_all.py       full rerun + tests + 112 frozen-result comparisons
@@ -17,7 +17,7 @@ notebooks/            01_build_momentum.ipynb ... 11_execution_capacity.ipynb (A
 tests/                test_*.py and verify_full_ledger.py
 scripts/              prepare_local_data.py, make_source_bundle.py, exploratory_skewt_repair/
 docs/                 presentation guide, integration notes, results, execution protocol
-report/               final write-up and slides
+report/               final write-up and slides (to be added)
 provenance/           source commits and input hashes
 data/                 NOT committed: CRSP parquet, Fama-French files, data/author_package/, data/baseline/
 results/              NOT committed, rebuilt by run_all.py: tables, caches, results/reports/, results/validation/

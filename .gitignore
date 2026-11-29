@@ -3,7 +3,6 @@
 !/.gitignore
 !/.gitattributes
 !/README.md
-!/README_ZH.md
 !/CHANGELOG.md
 !/pyproject.toml
 !/requirements.txt
@@ -24,6 +23,7 @@
 !/scripts/exploratory_skewt_repair/*.py
 !/report/
 !/report/*.md
+!/report/.gitkeep
 !/docs/
 !/docs/*.md
 !/docs/*.json
