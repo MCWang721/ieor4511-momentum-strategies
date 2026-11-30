@@ -11,5 +11,21 @@
   "new_analysis": "exploratory",
   "parent_version": "momentum_v1126_CX_integrated",
   "version": "momentum_v1127_CX_originalH",
-  "H_input_policy": "read_original_csv_only"
+  "H_input_policy": "read_original_csv_only",
+  "value_momentum_comparison": {
+    "source": "AQR, The Devil in HML's Details: Factors, Daily",
+    "url": "https://www.aqr.com/Insights/Datasets/The-Devil-in-HMLs-Details-Factors-Daily",
+    "local_input": "P053_DATA_DIR/aqr_hml_devil_daily.xlsx (default data/aqr_hml_devil_daily.xlsx)",
+    "reference_workbook_sha256": "e43f4f62fa851f0adff828abbed82be87ba11681394ad6999a142e9a3ca6e42e",
+    "worksheet": "HML Devil",
+    "columns": ["DATE", "USA"],
+    "return_units": "daily decimal",
+    "value_monthly_internal_turnover": 0.44,
+    "turnover_basis": "Historical US HML Devil portfolio in Frazzini, Israel and Moskowitz, Trading Costs of Asset Pricing Anomalies, Table VI. Applied once to the absolute formation-close value weight as a two-sided stock turnover proxy.",
+    "turnover_source": "https://spinup-000d1a-wp-offload-media.s3.amazonaws.com/faculty/wp-content/uploads/sites/3/2019/09/TradingCostofAssetPricingAnomalies.pdf",
+    "stock_cost_bp_per_dollar": 10,
+    "value_annual_borrow_rate": 0.015,
+    "borrow_basis": "Project assumption using Notebook I's loser-leg rate for the value short in either direction.",
+    "selection_status": "Exploratory comparison on the original selection window, 1935-2023"
+  }
 }
