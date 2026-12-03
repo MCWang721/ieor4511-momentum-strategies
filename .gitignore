@@ -15,6 +15,7 @@
 !/code/7_borrow_robustness.ipynb
 !/code/8_crash_model_winners.ipynb
 !/code/9_final_framework.ipynb
+!/code/10_timing_decay_states.ipynb
 !/evaluation_and_fix_2024-26/
 !/evaluation_and_fix_2024-26/*.py
 # Keep data, executed copies, generated results, archives and credentials local.
