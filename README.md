@@ -42,6 +42,26 @@ Large inputs can stay outside the repository: set `P053_DATA_DIR`, `P053_AUTHOR_
 
 For the group presentation, use the [five-slide speaking guide](docs/PRESENTATION.md). Notebook I selects the monthly strategy, J studies daily timing across regimes, and K prices alternative execution schedules.
 
+### Value and momentum on the 1935–2023 trading calendar
+
+The additional comparison in Notebook I pairs raw WML with the US HML Devil value factor. Each month-end, both legs take half the same total position. A normal month uses 1. An M3 alarm month uses the DM2016 weight estimated on three-factor-hedged WML at the preceding close. The weight applies on the next trading day and stays fixed for the month. Negative weights reverse both legs. FF3 hedge P&L enters only the separate M3 + FF3 benchmark.
+
+Download the daily workbook, save it locally as `data/aqr_hml_devil_daily.xlsx` (or under `P053_DATA_DIR`), and keep it out of Git. The reader uses worksheet `HML Devil`, columns `DATE` and `USA`, with returns in decimal units. Without this optional workbook, I prints the missing path and produces its original tables. [AQR daily data](https://www.aqr.com/Insights/Datasets/The-Devil-in-HMLs-Details-Factors-Daily)
+
+The two portfolios have identical WML holdings and use Notebook I's stock and borrow costs. For value, the backtest charges 10 bp per dollar of stock traded. A position change trades both the long and short sides. At each formation close, internal stock trading adds 0.44 times the absolute new value position. This monthly two-sided proxy uses the historical US HML Devil turnover estimate in Table VI of Frazzini, Israel and Moskowitz. Borrow accrues at an assumed 1.5% per year on the absolute held value position in either direction, using 252 trading days. This extends the project's loser-leg base rate to value. Stock charges apply to end-of-day gross wealth, with no additional factor trading fee. [Trading Costs of Asset Pricing Anomalies](https://spinup-000d1a-wp-offload-media.s3.amazonaws.com/faculty/wp-content/uploads/sites/3/2019/09/TradingCostofAssetPricingAnomalies.pdf)
+
+With the project's A–G inputs and outputs available, run from the repository root:
+
+```shell
+python run_all.py --only H
+python run_all.py --only I
+python tests/test_value_momentum.py --history
+```
+
+H saves `results/H_m3_monthly_extended.csv` with the probability, threshold and alarm for each holding month from January 1935. I writes the five-strategy comparison to sheet `value_momentum_1935_2023` and the underlying daily net returns to `value_momentum_daily` in `results/I_summary.xlsx`. The original selection bootstrap covers its 14 original candidates. The new comparison is exploratory.
+
+On the reference data, the two strategies cover 23,126 common trading days. The dynamic half-WML control has net Sharpe 0.881, annualized net return 8.31%, maximum drawdown −25.15% and six months below −10%. Adding half HML Devil gives 0.984, 8.48%, −23.74% and one month. Annual returns use 252 times the daily arithmetic mean. Monthly losses compound daily net returns.
+
 **Current H input policy:** use the original 11.16 `results/H_turnover_monthly.csv` without recalculation. The previous automatic-generation helper has been removed. Complete local PyCharm validation passed: A-K, both standalone scripts, eight test/verification entry points and 112 frozen-main comparisons. The H input's SHA-256 was unchanged by the run.
 
 This version integrates the 11.16 data package, `main`, `BC-update`, the ruocheng timing-state branch, and the separately validated portability repairs. The frozen main strategy remains **DM2016 with monthly updating**. The two new execution studies are **exploratory** and do not enter Notebook I's selection family.
