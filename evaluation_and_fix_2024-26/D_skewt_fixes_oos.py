@@ -81,12 +81,11 @@ def load():
     df["rvwml"] = (np.log1p(df["WML_ret"]) ** 2).rolling(126).sum().shift(1) / 6
     return df
 
-
-def zscore(s, window=Z_WINDOW):
+def zscore(s, window=None):
+    window = window or Z_WINDOW
     m = s.rolling(window, min_periods=window).mean()
     sd = s.rolling(window, min_periods=window).std()
     return (s - m) / sd
-
 
 # ---------------------------------------------------------------- variants
 def build_signals(df):
@@ -216,4 +215,16 @@ if __name__ == "__main__":
         to_latex(oos, info, OUT / "D_oos_table.tex")
         print(f"\nSaved D_oos_performance.csv and D_oos_table.tex to {OUT}")
 
-    w.to_csv(OUT / "D_variant_positions.csv")
+    #w.to_csv(OUT / "D_variant_positions.csv")
+    print("\n=== Robustness: z-score window (selected variant) ===")
+    rows = {}
+    for yrs in [1, 2, 3, 5, 7, 10]:
+        Z_WINDOW = 252 * yrs                      # rebinds the global used by zscore()
+        w_alt = build_positions(df)
+        R_alt = w_alt["risk z-score | signed"].shift(1) * df["WML_ret"]
+        rows[f"{yrs} yr"] = {
+            "Design": perf(R_alt.loc["1935":"2009"])["Sharpe"],
+            "Validation": perf(R_alt.loc["2010":"2023"])["Sharpe"],
+            "OOS": perf(R_alt.loc[OOS_START:])["Sharpe"],
+        }
+    print(pd.DataFrame(rows).T.round(2).to_string())
