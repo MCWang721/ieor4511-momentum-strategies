@@ -41,6 +41,8 @@ for file in ['I_summary.xlsx','E_summary.xlsx','G_summary.xlsx','H_summary.xlsx'
 (OUT/'tables.json').write_text(json.dumps(tables,indent=1))
 for name in ['J_by_state.csv','J_gain_change.csv','J_sharpe_by_period.csv','K_execution_cost_sensitivity.csv','K_capacity_sensitivity.csv','A_author_comparison_12_2.csv','A_figure_summary_monthly_12_2.csv']:
  pd.read_csv(ROOT/'results'/name).to_csv(OUT/name,index=False)
+for name in ['execution_lag.csv','quintiles_vs_deciles.csv','skewt_lookback.csv']:
+ (OUT/name).write_bytes((ROOT/'results/mt_followups'/name).read_bytes())
 (OUT/'D_oos_performance.csv').write_bytes((ROOT/'results/exploratory_skewt_repair/D_oos_performance.csv').read_bytes())
 for name in ['validation_status.json','key_metric_comparison.csv']:
  (OUT/name).write_bytes((ROOT/'results/validation'/name).read_bytes())

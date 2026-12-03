@@ -116,6 +116,48 @@ rows = ('<tr><td><b>00</b>Opening: scope, pipeline, headline results<small>All n
 html(f'<table class="cmp agenda"><tr><th>Agenda item</th><th>Presenter</th><th>Headline metric</th><th>Value</th><th>Status</th><th>Time</th></tr>{rows}</table>')
 src("Total about 18 minutes. Presenters cover the title, the three figures and one chart; the issues table and discussion points are reference material for Q&amp;A.")
 
+# ================= follow-ups to the December 1 review =================
+lag = csv("execution_lag.csv"); qd = csv("quintiles_vs_deciles.csv"); lb = csv("skewt_lookback.csv")
+g_rob = table("G_summary.xlsx", "Parameter robustness")
+html('<div class="wsdiv" id="followups"></div><div class="wskick"><span class="kicker">Follow-ups</span><span class="chip">Since the December 1 review</span>'
+     '<span class="chip ex">Exploratory; frozen results unchanged</span></div>'
+     '<div class="wstitle">MT questions from December 1: execution timing has negligible effect; deciles retained; look-back choices tested</div>'
+     '<div class="wsq">Script: scripts/mt_followups.py. Outputs: results/mt_followups/.</div>')
+L = lag.set_index(["strategy", "sample"])
+sel_full, sel_live = L.loc[(SEL, "1935-2023")], L.loc[(SEL, "2006-2026")]
+mu = L.loc[("skt: mu+risk", "1935-2023")]
+q = qd.set_index("construction")
+dec, qui = q.iloc[0], q.iloc[1]
+lbs = lb[lb.variant == "risk z-score | signed"].set_index("look-back (years)")
+html('<div class="kpis">'
+     f'<div class="kpi"><div class="l">One extra day of execution lag</div><div class="v">{sel_full["net Sharpe, base"]:.3f} → {sel_full["net Sharpe, +1 day"]:.3f}</div><div class="d">Selected rule, net Sharpe 1935–2023; 2006–26: {sel_live["net Sharpe, base"]:.3f} → {sel_live["net Sharpe, +1 day"]:.3f}</div></div>'
+     f'<div class="kpi"><div class="l">Quintiles vs. deciles, WML Sharpe</div><div class="v">{qui["Sharpe"]:.2f} vs. {dec["Sharpe"]:.2f}</div><div class="d">2006–26 monthly, gross; correlation {qui["correlation with deciles"]:.2f}</div></div>'
+     f'<div class="kpi"><div class="l">Skew-t fix, validation by look-back</div><div class="v">{lbs["Sharpe, validation 2010-2023"].min():.2f}–{lbs["Sharpe, validation 2010-2023"].max():.2f}</div><div class="d">1, 2, 3, 5 years vs. 0.53 for DM2016</div></div>'
+     f'<div class="kpi"><div class="l">DM2016 bear-indicator look-back</div><div class="v">{g_rob.iloc[[3, 15, 19]]["Sharpe 1945-2023"].min():.2f}–{g_rob.iloc[[3, 15, 19]]["Sharpe 1945-2023"].max():.2f}</div><div class="d">1, 2, 3 years; Sharpe 1945–2023, notebook G</div></div>'
+     '</div>')
+t1, t2, t3 = st.tabs(["Execution lag", "Quintiles vs. deciles", "Look-back windows"])
+with t1:
+    pick = [SEL, "DM2016", "BS2015", "cdVol", BASE, "skt: mu+risk"]
+    d = L.xs("1935-2023", level="sample").loc[pick]
+    rows = "".join(f'<tr class="{"hl" if s == SEL else ""}"><td>{s}</td><td>{r["net Sharpe, base"]:.3f}</td><td>{r["net Sharpe, +1 day"]:.3f}</td><td>{r["change"]:+.3f}</td></tr>' for s, r in d.iterrows())
+    ctitle("Net Sharpe with one extra trading day before a new position earns", "· 1935–2023, full cost convention")
+    html(f'<table class="cmp"><tr><th>Strategy</th><th>Base</th><th>+1 day</th><th>Change</th></tr>{rows}</table>')
+    src("Base: weight set at the close of day t−1 earns day t. Lagged: the same weight first earns day t+1; trading costs, borrow and financing shift with it. "
+        f"Fast skew-t μ+risk falls from {mu['net Sharpe, base']:.2f} to {mu['net Sharpe, +1 day']:.2f}; monthly DM2016 is unaffected.")
+with t2:
+    rows = "".join(f"<tr><td>{i}</td><td>{int(r['avg. stocks in the two legs']):,}</td><td>{r['annual mean %']:.1f}%</td><td>{r['annual vol %']:.1f}%</td><td>{r['Sharpe']:.2f}</td>"
+                   f"<td>{r['max DD %']:.0f}%</td><td>{int(r['months below -10%'])}</td></tr>" for i, r in q.iterrows())
+    ctitle("Value-weighted WML from our CRSP build", "· 242 months to Mar 2026, before costs")
+    html(f'<table class="cmp"><tr><th>Construction</th><th>Stocks</th><th>Mean</th><th>Vol</th><th>Sharpe</th><th>Max DD</th><th>Months &lt; −10%</th></tr>{rows}</table>')
+    src("Quintiles double the stock count and soften crashes, but halve the return spread: momentum is concentrated in the extreme deciles. Deciles follow Daniel and Moskowitz (2016).")
+with t3:
+    f = go.Figure([go.Bar(name=c.replace("Sharpe, ", ""), x=[f"{y}y" for y in lbs.index], y=lbs[c], marker_color=col)
+                   for c, col in [("Sharpe, design 1935-2009", "#B8C6D4"), ("Sharpe, validation 2010-2023", NAVY), ("Sharpe, recent 2024-2026", MAROON)]])
+    f.add_hline(y=0.534, line_dash="dot", line_color=GREY, annotation_text="DM2016 validation 0.53", annotation_position="top left")
+    f.update_layout(barmode="group"); f = layout(f, 280); f.update_yaxes(title="Sharpe, gross"); f.update_xaxes(title="Z-score look-back of the selected skew-t fix")
+    chart(f, "fu_lookback")
+    src("No look-back closes the gap to DM2016 in validation. The 5-year window had the highest design-period Sharpe, the pre-set criterion.")
+
 # ================= 01 =================
 right = workstream(1, "Notebook A · 01_build_momentum", ("Validated", True),
     "CRSP rebuild tracks author WML at 0.98 daily correlation; extended to March 2026",
@@ -128,7 +170,7 @@ right = workstream(1, "Notebook A · 01_build_momentum", ("Validated", True),
      "Holdings-and-cash ledger across all ten deciles; CIZ delisting returns applied once; proceeds held as cash to month-end.",
      "Author series retained through 2023; our construction appended from January 2024."])
 with right:
-    t1, t2 = st.tabs(["Agreement with author series", "Decile monotonicity"])
+    t1, t2 = st.tabs(["Agreement with author series", "Return by decile"])
     with t1:
         a = csv("A_author_comparison_12_2.csv")
         rows = "".join(f'<tr><td>{r.frequency.title()} {r.series}</td><td>{r.n:,}</td><td>{r.correlation:.3f}</td><td>{r.mean_ours*100:.2f}%</td><td>{r.mean_author*100:.2f}%</td></tr>' for r in a.itertuples())
@@ -139,7 +181,7 @@ with right:
         f = go.Figure(go.Bar(x=d.portfolio, y=d.annual_return * 100, marker_color=[MAROON if p in ("D1", "D10") else "#B8C6D4" for p in d.portfolio],
                              text=[f"{v*100:.1f}%" for v in d.annual_return], textposition="outside", cliponaxis=False))
         f = layout(f, 260, legend=False); f.update_yaxes(title="Annualized return", ticksuffix="%")
-        ctitle("Annualized return by decile", "· our CRSP build, 242 months to Mar 2026")
+        ctitle("Annualized return by decile", "· our CRSP build, 242 months to Mar 2026; spread concentrated in D1 and D10")
         chart(f, "a_deciles")
 close([("Missing ordinary returns on held securities", "Book value held flat and flagged", "Assumption; no return recovered"),
        ("Missing delisting returns", "Base case at last mark; separate total-loss case", "≤ 0.001 Sharpe, 2024–26"),
@@ -216,7 +258,7 @@ with right:
         ctitle("Signal components, historical percentile")
         html(f'<table class="cmp"><tr><th>Period</th><th>σ</th><th>ρ</th><th>Risk</th><th>Forecast &lt; 0</th><th>Avg. position</th></tr>{rows}</table>')
 close([("Persistent false crash alarms in 2024–26", "σ trended up from around 2000; the two unconditional strategies sat near flat or short through momentum rallies", "k+risk Sharpe −1.83; average position −0.02"),
-       ("Raw risk signal not comparable across regimes", "5-year trailing z-score; no shorting outside bear markets", "Selected fix +0.52 vs. −1.80 baseline"),
+       ("Raw risk signal not comparable across regimes", "5-year trailing z-score; no shorting outside bear markets (the fix is therefore not market-neutral)", "Selected fix +0.52 vs. −1.80 baseline"),
        ("Risk of choosing the fix after seeing 2024–26", "Variant fixed on 1935–2009 and 2010–2023 before the single out-of-sample run", "Exploratory; timing of the choice not independently verifiable from the files; notebook I selection unchanged"),
        ("Fix still trails DM2016 (0.52 vs. 0.78)", "Skew-t rules excluded from the recommendation", "No change to selected strategy"),
        ("μ+risk trades 86 times a year", "Evaluated net of costs and with execution delay", "Net Sharpe 0.56; one-day delay cuts gross to 0.99")],
