@@ -5,6 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # import p
 from p053.paths import DATA, AUTHOR, BASELINE, RESULTS
 import numpy as np
 import pandas as pd
+import p053.portfolio_accounting as accounting
 from p053.portfolio_accounting import account_month, _validate_month, winsorized_zscore
 
 
@@ -15,6 +16,69 @@ def data(rows):
     d["eligible"] = ~d.delist
     d["return_flag"] = np.where(d.ret.isna(), "MISSING", "NA")
     return d
+
+
+def formation_panel(seed=0, n=120, months=15, days=3):
+    """Synthetic read_months output: n securities, `days` trading days per month."""
+    rng = np.random.default_rng(seed)
+    cap, rows = rng.lognormal(10, 1, n), []
+    for month in pd.period_range("2010-01", periods=months, freq="M"):
+        for day in pd.bdate_range(month.start_time, month.end_time)[:days]:
+            ret = rng.normal(0, .03, n)
+            cap = cap * (1 + ret)
+            rows.append(pd.DataFrame({"PERMNO": np.arange(n) + 10001, "date": day, "ret": ret, "cap": cap,
+                                      "exchange": "N", "eligible": True, "delist": False, "active": True,
+                                      "return_flag": "NA"}))
+    d = pd.concat(rows, ignore_index=True)
+    d["exchange"] = d.exchange.astype("category")
+    d["tradable"] = d.active & d.cap.gt(0) & d.ret.notna() & ~d.delist
+    return d
+
+
+def form(d, info_lag):
+    """form_targets on a synthetic panel (read_months replaced, so no Parquet file is needed)."""
+    original = accounting.read_months
+    accounting.read_months = lambda path, start, end: (
+        (m, _validate_month(g)) for m, g in d.groupby(d.date.dt.to_period("M"), sort=True))
+    try:
+        return accounting.form_targets("unused", None, None, info_lag=info_lag)
+    finally:
+        accounting.read_months = original
+
+
+def check_info_lag():
+    """Weights/eligibility use the close of T - 1; day T only checks that a security can be bought."""
+    d = formation_panel()
+    month = d.date.dt.to_period("M")
+    holding = month.max()                                   # last holding month t
+    t_day = d.loc[month.eq(holding - 1), "date"].max()      # T: last trading day of t-1
+    days = pd.DatetimeIndex(np.sort(d.date.unique()))
+    t_minus_1 = days[days.get_loc(t_day) - 1]               # T - 1
+    same_close = form(d, 0)[0]
+    lagged = form(d, 1)[0]
+    cap_t = d.loc[d.date.eq(t_day)].set_index("PERMNO").cap
+    cap_t1 = d.loc[d.date.eq(t_minus_1)].set_index("PERMNO").cap
+    for k in (1, 10):
+        assert np.allclose(same_close[(holding, k)], cap_t[same_close[(holding, k)].index])   # same close
+        assert np.allclose(lagged[(holding, k)], cap_t1[lagged[(holding, k)].index])          # one day earlier
+    # Any change to caps and returns on day T leaves the lagged portfolio unchanged ...
+    shocked = d.copy()
+    on_t = shocked.date.eq(t_day)
+    shocked.loc[on_t, "cap"] *= np.random.default_rng(1).uniform(.2, 5, on_t.sum())
+    shocked.loc[on_t, "ret"] = np.random.default_rng(2).normal(0, .2, on_t.sum())
+    after = form(shocked, 1)[0]
+    assert all(after[(holding, k)].equals(lagged[(holding, k)]) for k in range(1, 11))
+    # ... but a winner that cannot be bought on day T (halted or delisting) is dropped.
+    winner = lagged[(holding, 10)].index[0]
+    halted = d.copy()
+    halted.loc[halted.date.eq(t_day) & halted.PERMNO.eq(winner), ["active", "tradable"]] = False
+    assert winner not in pd.concat([form(halted, 1)[0][(holding, k)] for k in range(1, 11)]).index
+    for bad in (-1, 1.5, True):
+        try:
+            accounting.form_targets("unused", None, None, info_lag=bad)
+            raise AssertionError(f"info_lag={bad!r} was accepted")
+        except ValueError:
+            pass
 
 
 def main():
@@ -83,7 +147,8 @@ def main():
     assert np.allclose(z, np.array([-1, -1, 0, 1, 1]) * .1 / np.sqrt(.008))
     assert np.isclose(z.mean(), 0) and np.isclose(z.std(ddof=0), 1)
     assert winsorized_zscore(pd.Series([.3, .3, .3]))[1].isna().all()   # no dispersion: no z-score
-    print("PASS: missing marks, terminal cash, recovery sensitivity, cross-month carry, absent rows, total loss, prefix timing, duplicate rejection, winsorized z-score.")
+    check_info_lag()
+    print("PASS: missing marks, terminal cash, recovery sensitivity, cross-month carry, absent rows, total loss, prefix timing, duplicate rejection, winsorized z-score, one-day information lag.")
 
 
 if __name__ == "__main__":

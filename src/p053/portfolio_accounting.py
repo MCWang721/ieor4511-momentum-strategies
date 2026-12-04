@@ -10,6 +10,14 @@ Factor processing follows momentum_hedging/codes/12-2_momentum_daily_calculate.p
 formation cross-section is clipped at WINSOR_QUANTILES and standardized (ddof=0). The
 winsorized signal and z-score are reported; decile membership still uses the raw-signal
 percentile breakpoints (clipping and standardizing preserve the order).
+
+Timing (INFO_LAG_DAYS, 2026-12-03): the target portfolio for month t is computed after the close
+of day T - INFO_LAG_DAYS, where T is the last trading day of month t-1, and bought at the close of
+T. Market caps (weights), eligibility and breakpoints use records through T - INFO_LAG_DAYS only;
+day T is used only to check that a security can be bought (active, priced, not delisting). With
+INFO_LAG_DAYS = 1 the signal is known one trading day before the trade, so no return between the
+signal and the fill is credited to the new portfolio. INFO_LAG_DAYS = 0 reproduces the earlier
+same-close convention exactly.
 """
 
 import json
@@ -29,6 +37,7 @@ J = 12  # Formation window starts J months before the holding month (t-12).
 K = 2  # Formation window ends K months before the holding month (t-2): t-1 is skipped.
 MIN_OBS = 8  # Minimum monthly returns observed in the J-K+1 = 11-month window.
 BREAKPOINTS = "all"  # Decile breakpoints from "all" eligible stocks or "nyse" stocks only.
+INFO_LAG_DAYS = 1  # Trading days between the information date and the month-end trade (0 = same close).
 GROUP_COUNT = 10  # Decile GROUP_COUNT has the highest momentum (winners); decile 1 the lowest.
 MIN_STOCKS = 100  # Skip a formation month with fewer eligible stocks.
 MIN_BREAKPOINT_STOCKS = 10  # Minimum stocks used to compute breakpoints.
@@ -74,6 +83,8 @@ def _validate_parameters():
         raise ValueError("Require 0 <= lower winsor quantile < upper <= 1")
     if BREAKPOINTS not in {"all", "nyse"} or not all(-1 <= v <= 0 for v in TERMINAL_SCENARIOS.values()):
         raise ValueError("Invalid breakpoints or terminal recovery assumption")
+    if not isinstance(INFO_LAG_DAYS, (int, np.integer)) or isinstance(INFO_LAG_DAYS, bool) or INFO_LAG_DAYS < 0:
+        raise ValueError("info_lag must be a non-negative integer")
 
 
 # =============================================================================
@@ -144,11 +155,21 @@ def winsorized_zscore(signal, quantiles=WINSOR_QUANTILES):
     return winsor, (winsor - winsor.mean()) / scale
 
 
-def form_targets(path, start, end, J=J, K=K, min_obs=MIN_OBS, breakpoints=BREAKPOINTS):
-    """Point-in-time formation eligibility; later classifications never erase returns."""
+def form_targets(path, start, end, J=J, K=K, min_obs=MIN_OBS, breakpoints=BREAKPOINTS,
+                 info_lag=INFO_LAG_DAYS):
+    """Point-in-time formation eligibility; later classifications never erase returns.
+
+    info_lag: weights, eligibility and breakpoints use records through the close of the
+    info_lag-th trading day before the month-end T; T itself only confirms the security can
+    be bought. 0 reproduces the same-close convention.
+    """
     _validate_parameters()
     if not (J >= K >= 1) or breakpoints not in {"all", "nyse"}:
         raise ValueError("Invalid formation parameters.")
+    if not isinstance(info_lag, (int, np.integer)) or isinstance(info_lag, bool) or info_lag < 0:
+        raise ValueError("info_lag must be a non-negative integer")
+    if info_lag > 0 and K < 2:
+        raise ValueError("K = 1 puts the formation month's full return, including day T, in the signal.")
     monthly = []
     counts = {"raw_rows": 0, "raw_delisting_rows": 0,
               "delisting_rows_failing_old_type_filter": 0, "raw_missing_terminal_returns": 0,
@@ -160,10 +181,20 @@ def form_targets(path, start, end, J=J, K=K, min_obs=MIN_OBS, breakpoints=BREAKP
         counts["raw_missing_terminal_returns"] += int((d.delist & d.ret.isna()).sum())
         # Missing returns have no observed growth. All-missing months remain unknown.
         stock_return = (1 + d.ret).groupby(d.PERMNO).prod(min_count=1) - 1
-        last = d.drop_duplicates("PERMNO", keep="last").set_index("PERMNO")
-        last = last[["date", "cap", "exchange", "eligible", "tradable", "delist"]].copy()
+        days = np.sort(d.date.unique())
+        trade_day = days[-1]  # T: month-end close at which the new portfolio is bought.
+        info_day = days[-1 - info_lag] if len(days) > info_lag else None  # T - info_lag.
+        # Caps, status and exchange as of the information close; nothing later than info_day.
+        info = d.loc[d.date.le(info_day)] if info_day is not None else d.iloc[:0]
+        last = info.drop_duplicates("PERMNO", keep="last").set_index("PERMNO")
+        last = last[["date", "cap", "exchange", "eligible", "tradable", "delist"]]
+        last = last.reindex(stock_return.index)  # Keep month returns of securities first seen after info_day.
         last["ret"] = stock_return
-        last["eligible"] &= last.date.eq(d.date.max()) & last.tradable & ~last.delist
+        # Day T is used only to check that the security can be bought at the close (no prices used).
+        buyable = d.loc[d.date.eq(trade_day)].set_index("PERMNO").tradable.reindex(last.index, fill_value=False)
+        at_info_close = last.date.eq(info_day) if info_day is not None else False
+        last["eligible"] = (last.eligible.eq(True) & at_info_close & last.tradable.eq(True)
+                            & ~last.delist.eq(True) & buyable.eq(True))
         last["month"] = month
         monthly.append(last.reset_index())
     panel = pd.concat(monthly, ignore_index=True)

@@ -1,5 +1,29 @@
 # Change log
 
+## 2026-12-03 - one-day information lag in notebook A (method change)
+
+- Sponsor review: a signal computed from a close cannot be traded at that same close. Notebook A previously took
+  each month's value weights (market cap), eligibility and decile breakpoints from the close of T, the last trading
+  day of month t-1, and credited the new portfolio with the return from that same close. It now computes the target
+  portfolio after the close of T-1 and buys it at the close of T, so no return between the signal and the fill is
+  credited to the new portfolio. Day T is used only to check that a security can be bought (active, priced, not
+  delisting). The 12-2 signal itself is unchanged; it already ended at the end of month t-2.
+- `src/p053/portfolio_accounting.py`: new parameter `INFO_LAG_DAYS = 1` and `form_targets(..., info_lag=...)`.
+  `info_lag=0` reproduces the previous code exactly (identical targets, formation table and counts on synthetic data).
+  `K = 1` with a lag is rejected, because the formation month's return, including day T, would enter the signal.
+- Notebook A: parameter `INFO_LAG` (the main run keeps the `12_2` tag; other values add `_lagN`); new section 4.1
+  compares with the same-close outputs `A_{wml_daily,wml_monthly,formation_holdings}_12_2_lag0.csv` (copies of the
+  2026-12-01 run made before this change); the IC cache is rebuilt when it is older than the ledger.
+- `tests/test_portfolio_accounting.py`: lagged weights equal the caps of T-1, changing day-T caps or returns cannot
+  change the portfolio, and a security that cannot be bought on day T is dropped.
+- Notebook A rerun 2026-12-04 (section 4.1, same-close in brackets): monthly WML 13.05% a year (13.33%), Sharpe
+  0.383 (0.395), t 1.72 (1.77), correlation 0.999; 99.9% of D1/D10 members unchanged; largest monthly change
+  -3.6 points (2009-03). Reconciliation and IC rebuild errors stay below 1e-14.
+- B-K not yet rerun: they still show same-close results. After rerunning them, the 112 frozen comparisons in
+  `validate_all.py` are expected to differ from 11.16. H still reads the original 11.16 turnover input. K's execution
+  study still describes a month-end decision executed from the next session; whether it should now start from day T
+  needs checking against this change.
+
 ## 2026-11-29 - repository restructure (no method changes)
 
 - Moved reusable modules from `code/` into the importable package `src/p053/`; added `src/p053/paths.py` as the single
