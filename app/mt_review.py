@@ -158,6 +158,85 @@ with t3:
     chart(f, "fu_lookback")
     src("No look-back closes the gap to DM2016 in validation. The 5-year window had the highest design-period Sharpe, the pre-set criterion.")
 
+# ================= new research since December 1 =================
+na = csv("news_auc.csv").set_index("signal"); nw = csv("news_walk_forward.csv"); tc = csv("turnover_control.csv")
+NEWS_LABEL = {"mkt_sent": "Market sentiment (low)", "mkt_neg_share": "Market negative-news share", "mkt_sent_chg": "Market sentiment shock",
+              "mkt_log_n_chg": "Market news-volume shock", "los_sent": "Loser-leg sentiment", "los_sent_chg": "Loser-leg sentiment shock",
+              "los_minus_win_sent": "Loser minus winner sentiment", "los_stories_chg": "Loser-leg news-volume shock",
+              "s2": "Market variance (benchmark)", "WML vol": "Momentum volatility (benchmark)"}
+m2 = nw[(nw["forecasts from"] == "2008-01") & (nw.model == "M2: DM2016 states")]["out-of-sample AUC"].iloc[0]
+m2n = nw[(nw["forecasts from"] == "2008-01") & (nw.model == "M2 + market news")]["out-of-sample AUC"].iloc[0]
+tcx = tc.set_index(["strategy", "sample"])
+dm_ch = tc[(tc.strategy == "DM2016 monthly") & tc["chosen on design"]].lam.iloc[0]
+pick = lambda strat, lam, smp: tc[(tc.strategy == strat) & (tc.lam == lam) & (tc["sample"] == smp)].iloc[0]
+d0, d1 = pick("DM2016 monthly", 0.0, "evaluation 2016-2026"), pick("DM2016 monthly", dm_ch, "evaluation 2016-2026")
+html('<div class="wsdiv" id="newresearch"></div><div class="wskick"><span class="kicker">New research</span><span class="chip">Since the December 1 review</span>'
+     '<span class="chip ex">Exploratory; frozen results unchanged</span></div>'
+     '<div class="wstitle">Five new ideas tested: news, large caps, volume, macro and turnover control; none improves DM2016 out of sample</div>'
+     '<div class="wsq">Response to the MT’s request for new information and new methods. Scripts: scripts/news/ (RavenPack via WRDS, after DataDrivenMethods/sentlib) '
+     'scripts/new_signals/ (large caps, volume, FRED macro; ideas raised by the MT) and scripts/turnover_control.py (after the IEOR E4576 Week 12 turnover optimizer).</div>')
+html('<div class="kpis">'
+     f'<div class="kpi"><div class="l">Best news signal, crash AUC</div><div class="v">{na.loc["mkt_neg_share", "AUC (expected direction)"]:.2f}</div><div class="d">Market negative-news share vs. {na.loc["mkt_neg_share", "AUC of market variance, same months"]:.2f} for market variance, 2000–2026</div></div>'
+     f'<div class="kpi"><div class="l">Crash model with news, out of sample</div><div class="v">{m2:.2f} → {m2n:.2f}</div><div class="d">DM2016 states vs. + market news, forecasts 2008–2026</div></div>'
+     f'<div class="kpi"><div class="l">Turnover control on DM2016</div><div class="v">{d0["Sharpe net 10bp"]:.2f} → {d1["Sharpe net 10bp"]:.2f}</div><div class="d">Net Sharpe 2016–26, penalty chosen on 2006–15</div></div>'
+     f'<div class="kpi"><div class="l">Turnover saved</div><div class="v">{d0["turnover x / yr"]:.1f}x → {d1["turnover x / yr"]:.1f}x</div><div class="d">Per year, 2016–26; slower tracking costs more alpha than it saves</div></div>'
+     '</div>')
+t1, t2, t4, t3 = st.tabs(["News sentiment: crash AUC", "News sentiment: models and rules", "Large caps, volume, macro", "Turnover-penalized rebalancing"])
+with t1:
+    order = ["mkt_neg_share", "mkt_sent", "mkt_log_n_chg", "mkt_sent_chg", "los_stories_chg", "los_minus_win_sent", "los_sent_chg", "los_sent", "WML vol", "s2"]
+    v = na.loc[order, "AUC (expected direction)"]
+    f = go.Figure(go.Bar(y=[NEWS_LABEL[i] for i in order], x=v.values, orientation="h", text=[f"{x:.2f}" for x in v.values], textposition="outside", cliponaxis=False,
+                         marker_color=[GREY if i in ("s2", "WML vol") else (NAVY if i.startswith("mkt") else MAROON) for i in order]))
+    f.add_vline(x=0.5, line_dash="dot", line_color=GREY)
+    f = layout(f, 360, legend=False); f.update_xaxes(range=[0.3, 0.85], title="AUC for next-month WML crashes (direction fixed in advance; 0.5 = coin flip)")
+    ctitle("RavenPack news signals vs. benchmarks", "· market signals 2000–2026, loser-leg signals 2006–2026")
+    chart(f, "news_auc")
+    src("Construction as in sentlib: relevance ≥ 90, detected and novel events, technical-analysis stories dropped, 15:30 New York cutoff, so news known at the month-end close only.")
+with t2:
+    rows = "".join(f"<tr><td>{r.model}<small>training from {r['training from']}</small></td><td>{r['forecasts from']}</td><td>{int(r['crash months'])}</td><td>{r['out-of-sample AUC']:.2f}</td></tr>" for _, r in nw.iterrows())
+    ctitle("Walk-forward crash models, refit every January")
+    html(f'<table class="cmp"><tr><th>Model</th><th>Forecasts from</th><th>Crash months</th><th>Out-of-sample AUC</th></tr>{rows}</table>')
+    pr = csv("news_position_rules.csv")
+    pr = pr[pr.rule == "mkt_neg_share"].set_index(pr.columns[0])
+    rows = "".join(f"<tr><td>{i}</td><td>{r.Sharpe:.2f}</td><td>{r['Max drawdown %']:.0f}%</td><td>{r['Worst month %']:.0f}%</td></tr>" for i, r in pr.iterrows())
+    ctitle("Halve exposure when market negative-news share is in its top third", "· monthly, before costs, 2000–2026")
+    html(f'<table class="cmp"><tr><th>Strategy</th><th>Sharpe</th><th>Max DD</th><th>Worst month</th></tr>{rows}</table>')
+    src("News helps untimed WML (Sharpe and drawdown improve) but not DM2016: its crash information is largely already in market variance and the bear indicator.")
+with t4:
+    na2 = csv("ns_auc.csv").set_index("signal"); nw2 = csv("ns_walk_forward.csv"); pr2 = csv("ns_position_rules.csv")
+    LBL = {"lc_rebound": "Large losers minus large winners, last month", "lc_loser_share": "Mega-cap share of the loser leg",
+           "vol_losers": "Loser abnormal dollar volume", "vol_market": "Market abnormal dollar volume", "vol_losers_end": "Loser month-end volume spike",
+           "vix": "VIX level", "vix_chg": "VIX falling", "credit": "Credit spread level", "credit_chg": "Credit spread tightening",
+           "rate_chg": "10-year yield rising", "fed_chg_3m": "Fed funds rising, 3 months", "s2": "Market variance (benchmark)", "WML vol": "Momentum volatility (benchmark)"}
+    order = ["lc_loser_share", "lc_rebound", "vol_losers_end", "vol_market", "vol_losers", "vix", "credit", "vix_chg", "credit_chg", "rate_chg", "fed_chg_3m", "s2"]
+    v = na2.loc[order, "AUC (expected direction)"]
+    colmap = {"large caps": MAROON, "volume": SKY, "macro": NAVY, "benchmark": GREY}
+    f = go.Figure(go.Bar(y=[LBL[i] for i in order], x=v.values, orientation="h", text=[f"{x:.2f}" for x in v.values], textposition="outside", cliponaxis=False,
+                         marker_color=[colmap[na2.loc[i, "group"]] for i in order]))
+    f.add_vline(x=0.5, line_dash="dot", line_color=GREY)
+    f = layout(f, 400, legend=False); f.update_xaxes(range=[0.3, 0.85], title="AUC for next-month WML crashes (direction fixed in advance)")
+    ctitle("MT-suggested signals", "· large caps and volume 2006–2026 (CRSP); macro from 1990 or earlier (FRED)")
+    chart(f, "ns_auc")
+    rows = "".join(f"<tr><td>{r.model}<small>{r.group}; training from {r['training from']}</small></td><td>{r['forecasts from']}</td><td>{int(r['crash months'])}</td><td>{r['out-of-sample AUC']:.2f}</td></tr>" for _, r in nw2.iterrows())
+    html(f'<table class="cmp"><tr><th>Walk-forward model</th><th>Forecasts from</th><th>Crash months</th><th>Out-of-sample AUC</th></tr>{rows}</table>')
+    p2 = pr2[(pr2.strategy == "DM2016") & (pr2.rule == "lc_loser_share")]
+    src(f"VIX and credit spreads match market variance (AUC 0.75 and 0.72) and add nothing to DM2016; rate rises do not precede crashes. "
+        f"The one encouraging result supports the MT’s large-cap intuition: halving DM2016 when mega caps are a large share of the loser leg lifts Sharpe "
+        f"{p2.Sharpe.iloc[0]:.2f} → {p2.Sharpe.iloc[1]:.2f} and halves the worst month ({p2['Worst month %'].iloc[0]:.0f}% → {p2['Worst month %'].iloc[1]:.0f}%), 2006–2026, before costs; "
+        "with 22 signal-strategy pairs tested, this is a hypothesis for next semester, not a finding.")
+with t3:
+    rows = ""
+    for strat in ["WML", "DM2016 monthly"]:
+        for lam in sorted(tc.lam.unique()):
+            a, e = pick(strat, lam, "design 2006-2015"), pick(strat, lam, "evaluation 2016-2026")
+            hl = "hl" if bool(a["chosen on design"]) else ""
+            rows += (f'<tr class="{hl}"><td>{strat}<small>penalty {lam:g}{" · chosen on design" if hl else ""}</small></td><td>{a["Sharpe net 10bp"]:.2f}</td>'
+                     f'<td>{e["Sharpe net 10bp"]:.2f}</td><td>{e["Sharpe net 30bp"]:.2f}</td><td>{e["turnover x / yr"]:.1f}x</td></tr>')
+    ctitle("Net Sharpe by turnover penalty", "· monthly, stock level, trading costs only")
+    html(f'<table class="cmp"><tr><th>Strategy</th><th>Design 2006–15, 10 bp</th><th>Eval. 2016–26, 10 bp</th><th>Eval., 30 bp</th><th>Turnover, eval.</th></tr>{rows}</table>')
+    src("min ½‖x − target‖² + penalty·Σ|x − current| subject to dollar neutrality: the course optimizer with Σ = I. "
+        "Closed form verified against the course OSQP solver (max difference 2.4e-6); penalty 0 reproduces our monthly WML exactly.")
+
 # ================= 01 =================
 right = workstream(1, "Notebook A · 01_build_momentum", ("Validated", True),
     "CRSP rebuild tracks author WML at 0.98 daily correlation; extended to March 2026",
@@ -396,7 +475,7 @@ right = workstream(7, "Notebooks J, K · 10, 11", ("Exploratory", False),
      "Execution: participation 5 / 10 / 20% of ADV; 1-day vs. 3- and 5-day slicing; cost = 10 bp + η·σ·√(q / D·ADV).",
      "Protocol recorded before results were inspected; zero-impact control rules out spurious savings."])
 with right:
-    t1, t2, t3 = st.tabs(["Gain before vs. after 2016", "By market state", "Execution schedule"])
+    t1, t2, t3, t4 = st.tabs(["Gain before vs. after 2016", "By market state", "Execution schedule", "Execution theory"])
     with t1:
         g = csv("J_gain_change.csv"); g = g[g["Later period"] == "2016-2026"].set_index("Strategy")
         f = go.Figure([go.Bar(name="1935–2015", x=g.index, y=g["Gain before"], marker_color="#B8C6D4"),
@@ -418,12 +497,25 @@ with right:
         ctitle("$100M AUM, 10% ADV cap, η = 0.5", "· bp of AUM p.a., 2006 – Mar 2026")
         html(f'<table class="cmp"><tr><th>Schedule</th><th>Flat 10 bp</th><th>Temp. impact</th><th>Total</th><th>Completed within cap</th></tr>{rows}</table>')
         src("Capacity at 10% ADV: $31M (1 day), $94M (3 days), $157M (5 days); loser leg binds.")
+    with t4:
+        kk = k.set_index("execution_days")
+        imp = kk.annual_temporary_impact_bps_AUM_priced
+        dd = np.linspace(1, 5, 50)
+        f = go.Figure([go.Scatter(x=dd, y=imp.loc[1] / np.sqrt(dd), name="Theory: impact ∝ 1/√days (risk-neutral, equal slices)", line=dict(color=GREY, dash="dot")),
+                       go.Scatter(x=imp.index, y=imp.values, name="Notebook K estimate", mode="markers+text", marker=dict(size=11, color=MAROON),
+                                  text=[f"{v:.0f}" for v in imp.values], textposition="top center")])
+        f = layout(f, 260); f.update_xaxes(title="Execution horizon, trading days", tickvals=[1, 3, 5]); f.update_yaxes(title="Temporary impact, bp of AUM p.a.", rangemode="tozero")
+        ctitle("K’s impact savings follow the square-root law exactly")
+        chart(f, "k_theory")
+        src("Almgren–Chriss: for a risk-neutral trader with temporary impact that is convex in trading rate, equal slicing (TWAP) is optimal, so K’s schedules are the "
+            "risk-neutral optimum. Risk aversion front-loads the schedule; Obizhaeva–Wang adds blocks at the start and end when the order book refills slowly. "
+            "See report/K_execution_theory.md.")
 close([("Post-2016 decline not significant (DM2016 p = 0.28)", "Reported with confidence intervals", "No decay claim"),
        ("Break date sensitive to 2009 (−0.09 at 2009 vs. −0.46 at 2010)", "Both splits re-run excluding 2009", "About −0.34 in both cases"),
        ("2024 construction change overlaps the post-2016 window", "Re-tested on 2016–2023 author series", "Change −0.15, p = 0.59"),
        ("Only 5 rebound months since 2016", "State attribution reported descriptively", "Low statistical power"),
        ("Average-position statistic misaligned with the position earning each day’s P&amp;L", "Fixed in PR #2", "Reporting correction"),
-       ("Impact coefficient uncalibrated; delay P&amp;L not modeled", "Scenario grid; zero-impact control", "Exploratory")],
+       ("Impact coefficient uncalibrated; delay P&amp;L not modeled", "Scenario grid; zero-impact control; schedules justified by Almgren–Chriss and Obizhaeva–Wang", "Exploratory; calibration from TAQ or closing-auction data is next")],
       ["What participation rate and slicing horizon does Occudo use for small-cap rebalances?",
        "Is an in-house market-impact estimate available to replace the scenario coefficients?"])
 

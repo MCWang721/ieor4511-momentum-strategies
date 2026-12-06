@@ -389,7 +389,7 @@ with st.expander("Crash mechanism: short-leg beta in rebounds"):
                 "The short leg therefore drives losses in sharp recoveries. Historical association; not a causal estimate.")
 
 # ================= 4 · FAILURES =================
-section("failed", "Limitations", "Four approaches tested and not recommended",
+section("failed", "Limitations", "Seven approaches tested and not recommended",
         "These results define the scope of next semester’s work.")
 fails = []
 g1 = h_full.loc[["skt: mu+risk", "skt: k+risk", SELECTED]]
@@ -416,7 +416,31 @@ f4 = go.Figure([go.Scatter(x=rw.index, y=rw[c], name=c, line=dict(color=col, wid
 f4.update_yaxes(title="Growth of $1")
 fails.append(("Recent period, Jan 2024 – Mar 2026", "Underperformed", f"Net Sharpe {h_recent.loc[SELECTED, 'Sharpe net']:.2f} vs. {h_recent.loc[BASE, 'Sharpe net']:.2f} for static WML; reduced exposure lagged a low-volatility rally.",
               "Establish a dated forward record.", f4))
-for pair in [fails[:2], fails[2:]]:
+na = pd.read_csv(DATA / "news_auc.csv").set_index("signal")
+ns = ["mkt_neg_share", "mkt_sent", "los_sent_chg", "s2"]
+nl = ["Negative-news share", "Market sentiment (low)", "Loser-leg sentiment shock", "Market variance (benchmark)"]
+f5 = go.Figure(go.Bar(x=na.loc[ns, "AUC (expected direction)"], y=nl, orientation="h", marker_color=[NAVY, NAVY, MAROON, GREY],
+                      text=[f"{v:.2f}" for v in na.loc[ns, "AUC (expected direction)"]], textposition="outside", cliponaxis=False))
+f5.add_vline(x=.5, line_dash="dot", line_color=GREY); f5.update_xaxes(range=[.3, .85], title="Crash-month AUC · 2000–2026 (0.5 = coin flip)")
+fails.append(("News sentiment (RavenPack)", "No gain over DM2016", "Market negative-news share carries some crash information (AUC 0.65), but less than market variance; adding news to the crash model lowers out-of-sample AUC.",
+              "News helps untimed momentum, not the DM2016 rule; test event-level news next.", f5))
+tcd = pd.read_csv(DATA / "turnover_control.csv")
+tcd = tcd[(tcd.strategy == "DM2016 monthly") & tcd["sample"].isin(["design 2006-2015", "evaluation 2016-2026"])]
+lam_ch = tcd[tcd["chosen on design"]].lam.iloc[0]
+f6 = go.Figure([go.Bar(name=lbl, x=["Design 2006–15", "Evaluation 2016–26"], y=tcd[tcd.lam == lam]["Sharpe net 10bp"].values, marker_color=col)
+                for lam, lbl, col in [(0.0, "Full monthly rebalancing", NAVY), (lam_ch, "Turnover-penalized", MAROON)]])
+f6.update_layout(barmode="group"); f6.update_yaxes(title="DM2016 net Sharpe, 10 bp")
+fails.append(("Turnover-penalized rebalancing", "Not robust", "A turnover penalty in portfolio construction (IEOR E4576 Week 12 optimizer) cuts trading but lowers 2016–26 net Sharpe from 0.82 to 0.63.",
+              "Momentum decays fast: tracking the target matters more than saving trades.", f6))
+na2 = pd.read_csv(DATA / "ns_auc.csv").set_index("signal")
+s7 = ["vix", "credit", "lc_loser_share", "vol_losers_end", "rate_chg", "s2"]
+l7 = ["VIX level", "Credit spread", "Mega-cap share of losers", "Loser month-end volume", "10-year yield rising", "Market variance (benchmark)"]
+f7 = go.Figure(go.Bar(x=na2.loc[s7, "AUC (expected direction)"], y=l7, orientation="h", marker_color=[NAVY, NAVY, MAROON, SKY, NAVY, GREY],
+                      text=[f"{v:.2f}" for v in na2.loc[s7, "AUC (expected direction)"]], textposition="outside", cliponaxis=False))
+f7.add_vline(x=.5, line_dash="dot", line_color=GREY); f7.update_xaxes(range=[.3, .85], title="Crash-month AUC (0.5 = coin flip)")
+fails.append(("Large-cap, volume and macro signals", "No gain over DM2016", "VIX and credit spreads repeat what market variance already says; volume and rate changes do not precede crashes; adding any group lowers out-of-sample AUC.",
+              "One lead for next semester: crashes are worse when mega caps sit in the loser leg.", f7))
+for pair in [fails[i:i + 2] for i in range(0, len(fails), 2)]:
     cols = st.columns(2, gap="medium")
     for col, (title, tag, obs, lesson, fig) in zip(cols, pair):
         with col, st.container(border=True):

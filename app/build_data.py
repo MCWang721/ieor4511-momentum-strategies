@@ -41,6 +41,10 @@ for file in ['I_summary.xlsx','E_summary.xlsx','G_summary.xlsx','H_summary.xlsx'
 (OUT/'tables.json').write_text(json.dumps(tables,indent=1))
 for name in ['J_by_state.csv','J_gain_change.csv','J_sharpe_by_period.csv','K_execution_cost_sensitivity.csv','K_capacity_sensitivity.csv','A_author_comparison_12_2.csv','A_figure_summary_monthly_12_2.csv']:
  pd.read_csv(ROOT/'results'/name).to_csv(OUT/name,index=False)
+for name in ['auc','walk_forward','position_rules']:
+ (OUT/f'ns_{name}.csv').write_bytes((ROOT/'results/new_signals'/f'{name}.csv').read_bytes())
+for sub,name in [('news','news_auc.csv'),('news','news_walk_forward.csv'),('news','news_position_rules.csv'),('turnover','turnover_control.csv')]:
+ (OUT/name).write_bytes((ROOT/'results'/sub/name).read_bytes())
 for name in ['execution_lag.csv','quintiles_vs_deciles.csv','skewt_lookback.csv']:
  (OUT/name).write_bytes((ROOT/'results/mt_followups'/name).read_bytes())
 (OUT/'D_oos_performance.csv').write_bytes((ROOT/'results/exploratory_skewt_repair/D_oos_performance.csv').read_bytes())

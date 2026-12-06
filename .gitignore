@@ -21,6 +21,12 @@
 !/scripts/*.py
 !/scripts/exploratory_skewt_repair/
 !/scripts/exploratory_skewt_repair/*.py
+!/scripts/news/
+!/scripts/news/*.py
+!/scripts/macro/
+!/scripts/macro/*.py
+!/scripts/new_signals/
+!/scripts/new_signals/*.py
 !/report/
 !/report/*.md
 !/report/.gitkeep
