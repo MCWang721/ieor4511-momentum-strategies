@@ -19,9 +19,9 @@ MINUTES = {1: 1, 2: 2, 3: 3, 4: 2.5, 5: 2.5, 6: 2.5, 7: 2.5}
 SEL = "DM2016, monthly rebalancing"; BASE = "WML constant 1x"
 
 st.set_page_config(page_title="p053 · Technical review", page_icon="🧪", layout="wide")
-st.markdown("<style>" + (HERE / "style.css").read_text() + "</style>", unsafe_allow_html=True)
+st.markdown("<style>" + (HERE / "style.css").read_text(encoding="utf-8") + "</style>", unsafe_allow_html=True)
 
-TABLES = json.loads((DATA / "tables.json").read_text())
+TABLES = json.loads((DATA / "tables.json").read_text(encoding="utf-8"))
 
 
 def table(book, sheet):
@@ -96,10 +96,16 @@ html('<div class="mast"></div><div class="course">Columbia University · IEOR451
 
 head = table("I_summary.xlsx", "headline_1935-2023")
 audit = csv("key_metric_comparison.csv")
+audit_matches = int(audit["within_1e-8"].eq(True).sum())
+audit_changed = len(audit) - audit_matches
+audit_label = f"Updated; {audit_changed}/{len(audit)} reference differences" if audit_changed else f"Frozen; {len(audit)} metrics"
 sel = table("I_summary.xlsx", "selection_bootstrap")
+selection_meta = json.loads((DATA / "selection_metadata.json").read_text(encoding="utf-8"))
+FINAL_SEL = selection_meta["selected"]
+VALUE = selection_meta["added_candidate"]
 html('<div class="hero-title" style="font-size:1.9rem">Technical progress review: <em>seven workstreams</em></div>'
      '<div class="hero-deck">Scope: data construction through execution analysis (notebooks A–K). Each workstream covers approach, key results, '
-     'issues identified with their resolution, and discussion points for the MT. All figures from the validated end-to-end run.</div>')
+     'issues identified with their resolution, and discussion points for the MT. Figures use recomputed outputs; the old-reference audit is shown separately.</div>')
 html('<div class="pipe2"><span>A · CRSP build</span><i>→</i><span>B2 · scaling rules</span><i>→</i><span>C · skew-t</span><i>→</i>'
      '<span>D, G · costs, borrow</span><i>→</i><span>E, F, H · crash, crowding, alarms</span><i>→</i><span>I · selection</span><i>→</i><span>J, K · decay, execution</span></div>')
 agenda = [(1, "A", "Daily WML correlation with author series", "0.982", "Validated"),
@@ -107,7 +113,7 @@ agenda = [(1, "A", "Daily WML correlation with author series", "0.982", "Validat
           (3, "C, D-fix", "Pre-selected skew-t fix, 2024 – Mar 2026 Sharpe", "−1.80 → +0.52", "Exploratory"),
           (4, "D, G", "DM2016 breakeven cost vs. WML, full convention", "~64 bp", "Assumption-based"),
           (5, "E, F, H", "Crash-model AUC, combined vs. market variance", "0.76 vs. 0.79", "Exploratory"),
-          (6, "I", "Selected rule, net Sharpe 1935–2023", f"{head.loc[SEL, 'Sharpe net']:.2f}", f"Frozen; {len(audit)} metrics"),
+          (6, "I", "Expanded 15-strategy selection, net Sharpe 1935–2023", f"{head.loc[FINAL_SEL, 'Sharpe net']:.2f}", "Updated; 15 candidates"),
           (7, "J, K", "DM2016 timing gain, pre- vs. post-2016", "+0.49 vs. +0.23", "Exploratory")]
 rows = ('<tr><td><b>00</b>Opening: scope, pipeline, headline results<small>All notebooks</small></td><td>Jingyi Liao</td><td style="white-space:normal">Agenda and hand-offs</td><td></td><td></td><td>1.5 min</td></tr>'
         + "".join(f'<tr><td><b>{n:02d}</b>{dict(WS)[n]}<small>Notebook {nb}</small></td><td>{OWNERS[n] or "TBD"}</td><td style="white-space:normal">{k}</td><td>{v}</td><td>{s}</td><td>{MINUTES[n]} min</td></tr>'
@@ -120,7 +126,7 @@ src("Total about 18 minutes. Presenters cover the title, the three figures and o
 lag = csv("execution_lag.csv"); qd = csv("quintiles_vs_deciles.csv"); lb = csv("skewt_lookback.csv")
 g_rob = table("G_summary.xlsx", "Parameter robustness")
 html('<div class="wsdiv" id="followups"></div><div class="wskick"><span class="kicker">Follow-ups</span><span class="chip">Since the December 1 review</span>'
-     '<span class="chip ex">Exploratory; frozen results unchanged</span></div>'
+     '<span class="chip ex">DM/WML diagnostics; value execution untested</span></div>'
      '<div class="wstitle">MT questions from December 1: execution timing has negligible effect; deciles retained; look-back choices tested</div>'
      '<div class="wsq">Script: scripts/mt_followups.py. Outputs: results/mt_followups/.</div>')
 L = lag.set_index(["strategy", "sample"])
@@ -130,7 +136,7 @@ q = qd.set_index("construction")
 dec, qui = q.iloc[0], q.iloc[1]
 lbs = lb[lb.variant == "risk z-score | signed"].set_index("look-back (years)")
 html('<div class="kpis">'
-     f'<div class="kpi"><div class="l">One extra day of execution lag</div><div class="v">{sel_full["net Sharpe, base"]:.3f} → {sel_full["net Sharpe, +1 day"]:.3f}</div><div class="d">Selected rule, net Sharpe 1935–2023; 2006–26: {sel_live["net Sharpe, base"]:.3f} → {sel_live["net Sharpe, +1 day"]:.3f}</div></div>'
+     f'<div class="kpi"><div class="l">One extra day of execution lag</div><div class="v">{sel_full["net Sharpe, base"]:.3f} → {sel_full["net Sharpe, +1 day"]:.3f}</div><div class="d">Monthly DM reference, net Sharpe 1935–2023; 2006–26: {sel_live["net Sharpe, base"]:.3f} → {sel_live["net Sharpe, +1 day"]:.3f}</div></div>'
      f'<div class="kpi"><div class="l">Quintiles vs. deciles, WML Sharpe</div><div class="v">{qui["Sharpe"]:.2f} vs. {dec["Sharpe"]:.2f}</div><div class="d">2006–26 monthly, gross; correlation {qui["correlation with deciles"]:.2f}</div></div>'
      f'<div class="kpi"><div class="l">Skew-t fix, validation by look-back</div><div class="v">{lbs["Sharpe, validation 2010-2023"].min():.2f}–{lbs["Sharpe, validation 2010-2023"].max():.2f}</div><div class="d">1, 2, 3, 5 years vs. 0.53 for DM2016</div></div>'
      f'<div class="kpi"><div class="l">DM2016 bear-indicator look-back</div><div class="v">{g_rob.iloc[[3, 15, 19]]["Sharpe 1945-2023"].min():.2f}–{g_rob.iloc[[3, 15, 19]]["Sharpe 1945-2023"].max():.2f}</div><div class="d">1, 2, 3 years; Sharpe 1945–2023, notebook G</div></div>'
@@ -171,7 +177,7 @@ dm_ch = tc[(tc.strategy == "DM2016 monthly") & tc["chosen on design"]].lam.iloc[
 pick = lambda strat, lam, smp: tc[(tc.strategy == strat) & (tc.lam == lam) & (tc["sample"] == smp)].iloc[0]
 d0, d1 = pick("DM2016 monthly", 0.0, "evaluation 2016-2026"), pick("DM2016 monthly", dm_ch, "evaluation 2016-2026")
 html('<div class="wsdiv" id="newresearch"></div><div class="wskick"><span class="kicker">New research</span><span class="chip">Since the December 1 review</span>'
-     '<span class="chip ex">Exploratory; frozen results unchanged</span></div>'
+     '<span class="chip ex">DM/WML diagnostics; value execution untested</span></div>'
      '<div class="wstitle">Five new ideas tested: news, large caps, volume, macro and turnover control; none improves DM2016 out of sample</div>'
      '<div class="wsq">Response to the MT’s request for new information and new methods. Scripts: scripts/news/ (RavenPack via WRDS, after DataDrivenMethods/sentlib) '
      'scripts/new_signals/ (large caps, volume, FRED macro; ideas raised by the MT) and scripts/turnover_control.py (after the IEOR E4576 Week 12 turnover optimizer).</div>')
@@ -427,39 +433,40 @@ close([("Panic interaction not significant in our sample (coefficient −37.3, t
 
 # ================= 06 =================
 sens = table("I_summary.xlsx", "sensitivity_2006-2026")
-right = workstream(6, "Notebook I · 09_final_framework", ("Frozen", True),
-    f"Monthly DM2016 selected under a pre-specified rule: net Sharpe {head.loc[SEL, 'Sharpe net']:.2f}, robust to adverse cost assumptions",
-    "Objective: select one of 14 real-time candidates under a rule fixed in advance, net of trading costs and borrow fees.",
-    [("Net Sharpe, 1935–2023", f"{head.loc[SEL, 'Sharpe net']:.2f}", f"vs. {head.loc[BASE, 'Sharpe net']:.2f} for constant WML"),
-     ("Adjusted p-value vs. WML", f"{sel.loc[SEL, 'p adjusted (21d)']:.3f}", "14 candidates; 21-day block bootstrap"),
-     ("Net Sharpe, all adverse", f"{sens.loc[SEL, 'all adverse']:.2f}", f"2006–26; base {sens.loc[SEL, 'base']:.2f}; highest of all candidates")],
-    ["Real-time candidates only; look-ahead tested in test_strategies.py.",
-     "Main criterion: net Sharpe after 10 bp per $ traded and borrow fees, 1935–2023.",
-     "Must beat constant WML; p-values adjusted for 14 candidates (21-, 63-, 252-day blocks).",
-     "Ties broken by lower turnover; followed by attribution, cost sensitivity, QMMM scenarios and capacity.",
-     f"{len(audit)} reported metrics frozen and re-checked within 1e-8 on every run."])
+right = workstream(6, "Notebook I · 09_final_framework", ("Updated; 15 candidates", False),
+    f"Expanded rule selects {FINAL_SEL}: lower turnover, while DM2016 retains the highest net Sharpe",
+    "Objective: apply the original historical selection rule to an expanded 15-candidate family, net of trading costs and borrow fees. This expansion is retrospective.",
+    [("Selected · net Sharpe, 1935–2023", f"{head.loc[FINAL_SEL, 'Sharpe net']:.3f}", f"monthly DM reference: {head.loc[SEL, 'Sharpe net']:.3f}"),
+     ("Selected · adjusted p vs. WML", f"{sel.loc[FINAL_SEL, 'p adjusted (21d)']:.4f}", "15 candidates; 21-day joint block bootstrap"),
+     ("Selected · turnover per year", f"{head.loc[FINAL_SEL, 'Turnover x / yr']:.1f}x", f"monthly DM: {head.loc[SEL, 'Turnover x / yr']:.1f}x")],
+    ["Same 23,126 daily observations, 1935–2023, for all 15 candidates; original 14 daily return books unchanged.",
+     "Main criterion: net Sharpe after 10 bp per dollar traded and borrow fees; value internal turnover and borrow are assumed proxies.",
+     "Must beat constant WML with adjusted p < 0.05 and no deeper drawdown. Joint resampling: 21-, 63-, 252-day blocks; 2,000 draws each.",
+     "Among eligible candidates with p > 0.10 against the highest-Sharpe candidate, select the lowest turnover. Not rejecting a difference does not prove equivalence.",
+     "Value combination: q/2 raw WML plus q/2 HML Devil; q=1 normally, formation-close hedged-WML DM weight in an M3 alarm month. No FF3 hedge is traded."])
 with right:
-    t1, t2 = st.tabs(["Top candidates", "Cost sensitivity"])
+    t1, t2 = st.tabs(["All 15 formal candidates", "Cost sensitivity"])
     with t1:
-        top = head.sort_values("Sharpe net", ascending=False).head(6).index.tolist()
-        if BASE not in top: top.append(BASE)
+        order = head.sort_values("Sharpe net", ascending=False).index.tolist()
         padj = sel["p adjusted (21d)"]
-        rows = "".join(f'<tr class="{"hl" if s == SEL else ""}"><td>{s}</td><td>{head.loc[s, "Sharpe gross"]:.2f}</td><td>{head.loc[s, "Sharpe net"]:.2f}</td>'
-                       f'<td>{"n/a" if pd.isna(padj[s]) else f"{padj[s]:.3f}"}</td><td>{head.loc[s, "Turnover x / yr"]:.0f}x</td><td>{head.loc[s, "Max drawdown %"]:.0f}%</td></tr>' for s in top)
-        ctitle("Top candidates by net Sharpe", "· 1935–2023")
-        html(f'<table class="cmp"><tr><th>Candidate</th><th>Gross</th><th>Net</th><th>Adj. p</th><th>Turnover</th><th>Max DD</th></tr>{rows}</table>')
+        rows = "".join(f'<tr class="{"hl" if s == FINAL_SEL else ""}"><td>{s}</td><td>{head.loc[s, "Sharpe net"]:.3f}</td>'
+                       f'<td>{"n/a" if pd.isna(padj[s]) else f"{padj[s]:.4f}"}</td><td>{head.loc[s, "Turnover x / yr"]:.1f}x</td><td>{head.loc[s, "Max drawdown %"]:.1f}%</td></tr>' for s in order)
+        ctitle("Final family by net Sharpe", "· 1935–2023; selected row highlighted")
+        html(f'<table class="cmp"><tr><th>Candidate</th><th>Net SR</th><th>Adj. p</th><th>Turnover</th><th>Max DD</th></tr>{rows}</table>')
+        src(f"Selected candidate vs highest-Sharpe candidate: p={sel.loc[FINAL_SEL, 'p vs best (21d)']:.3f}. The lowest-turnover tie rule, not the highest point estimate, determines selection.")
     with t2:
-        pick = [SEL, "DM2016", "BS2015", BASE]
+        pick = list(dict.fromkeys([FINAL_SEL, SEL, "DM2016", "BS2015", BASE]))
         f = go.Figure([go.Bar(name=c, x=pick, y=sens.loc[pick, c], marker_color=col) for c, col in [("base", NAVY), ("borrow x2", SKY), ("20 bp", "#B8C6D4"), ("all adverse", MAROON)]])
-        f.update_layout(barmode="group"); f = layout(f, 290); f.update_yaxes(title="Net Sharpe, 2006 – Mar 2026")
+        f.update_layout(barmode="group"); f = layout(f, 350); f.update_yaxes(title="Net Sharpe, Mar 2006 – Mar 2026")
         chart(f, "i_sens")
-close([("Daily and monthly DM2016 statistically tied (1.089 vs. 1.088)", "Tie rule: lower turnover", "Monthly selected; 21x vs. 25x turnover"),
-       ("2024 – Mar 2026 inspected during notebooks B–H", "Reported as extension; excluded from selection", "No clean holdout until a forward test"),
-       ("Suspended short position (QMMM) since Aug 2025", "Four accounting scenarios", "Recent net Sharpe 0.72 to 0.79"),
-       ("Authors’ market-variance formula differs slightly from the paper", "Corrected version run in parallel", "Weights differ ≤ 0.003; Sharpe unchanged"),
-       ("Results depend on cost assumptions", "All adverse assumptions combined", "0.60 to 0.45; still highest")],
-      ["Is net Sharpe the right selection criterion for Occudo, or should drawdown or tail loss carry more weight?",
-       "Is monthly rebalancing acceptable operationally, given the statistical tie with daily updating?"])
+        src(f"All adverse: selected {sens.loc[FINAL_SEL, 'all adverse']:.3f}, monthly DM {sens.loc[SEL, 'all adverse']:.3f}. The selected combination does not dominate every window or cost scenario.")
+close([("Value candidate added after inspecting its results", "Expanded family jointly bootstrapped; old 14 version preserved", "Retrospective comparison; no preregistration claim"),
+       ("Selected Sharpe is below DM's highest point estimate", "p > 0.10 tie rule followed by lowest turnover", "Selection is not proof of equal performance"),
+       ("Value holdings, realized turnover and ADV unavailable", "Label value costs as proxies; capacity unavailable", "Cannot claim executable full-portfolio capacity"),
+       ("2024–Mar 2026 was already inspected", "Reported as an observed extension", "No clean holdout until a forward test"),
+       ("J/K and execution follow-ups cover DM/WML", "Keep their scope labels", "No value execution validation inferred")],
+      ["Should a lower-turnover statistical tie outweigh monthly DM's higher historical Sharpe and stronger modern cost stress?",
+       "Can Occudo supply value holdings and lending data to test the combined strategy's implementability?"])
 
 # ================= 07 =================
 k = csv("K_execution_cost_sensitivity.csv")

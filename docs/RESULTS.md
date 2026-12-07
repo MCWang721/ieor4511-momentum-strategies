@@ -1,3 +1,5 @@
+> Current December 6 update: the final family has 15 candidates and the turnover tie rule selects Dynamic half WML + half HML Devil. See [SELECTION15.md](SELECTION15.md) for current results, limits and actual validation scope. The older sections below preserve historical reference runs; they are not a claim that current results match all 112 old values.
+
 # Validated integration results
 
 Version: `momentum_v1127_CX_originalH`. Complete local PyCharm execution passed: A-K, both standalone exploratory scripts, eight test/verification entry points and all 112 frozen-main comparisons. Observed exit code: 0. Detailed evidence remains local in `results/validation/` and `INTEGRATION_REPORT.html`.

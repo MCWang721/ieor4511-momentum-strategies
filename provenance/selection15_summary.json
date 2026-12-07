@@ -1,0 +1,254 @@
+{
+  "version": "selection15_20261206",
+  "candidate_count": 15,
+  "selected": "Dynamic half WML + half HML Devil",
+  "highest_net_sharpe": "DM2016",
+  "previous_selected": "DM2016, monthly rebalancing",
+  "common_trading_days": 23126,
+  "bootstrap_reps": 2000,
+  "block_lengths": [
+    21,
+    63,
+    252
+  ],
+  "research_status": "Retrospective expansion from 14 to 15 after inspecting the value comparison; not preregistered or a clean out-of-sample test.",
+  "long_history": {
+    "WML constant 1x": {
+      "Sharpe gross": 0.7710780652,
+      "Sharpe net": 0.6347774503,
+      "Net return % / yr": 15.1425499743,
+      "Volatility %": 23.8548958653,
+      "Max drawdown %": 84.1037975798,
+      "Worst month %": -40.286311798,
+      "Turnover x / yr": 17.4468700893,
+      "Cost drag % / yr": 3.244922469,
+      "Breakeven cost bp": 96.7937077361
+    },
+    "DM2016": {
+      "Sharpe gross": 1.3329409205,
+      "Sharpe net": 1.0879783618,
+      "Net return % / yr": 17.8995486297,
+      "Volatility %": 16.4521182207,
+      "Max drawdown %": 40.1460209685,
+      "Worst month %": -29.4637376532,
+      "Turnover x / yr": 24.8038377023,
+      "Cost drag % / yr": 4.0146043442,
+      "Breakeven cost bp": 82.1696983023
+    },
+    "DM2016, monthly rebalancing": {
+      "Sharpe gross": 1.3001872846,
+      "Sharpe net": 1.0878473796,
+      "Net return % / yr": 18.8042642554,
+      "Volatility %": 17.2857558956,
+      "Max drawdown %": 54.5506347553,
+      "Worst month %": -41.0717069597,
+      "Turnover x / yr": 21.1496470987,
+      "Cost drag % / yr": 3.6495412426,
+      "Breakeven cost bp": 98.9149841635
+    },
+    "Dynamic half WML + half HML Devil": {
+      "Sharpe gross": 1.2750978281,
+      "Sharpe net": 0.9834718609,
+      "Net return % / yr": 8.4715407632,
+      "Volatility %": 8.6139127103,
+      "Max drawdown %": 23.7536618517,
+      "Worst month %": -15.5776383424,
+      "Turnover x / yr": 11.0009386193,
+      "Cost drag % / yr": 2.4978722513,
+      "Breakeven cost bp": 87.0074684608
+    }
+  },
+  "modern": {
+    "WML constant 1x": {
+      "Sharpe gross": 0.3207006202,
+      "Sharpe net": 0.2307178363,
+      "Net return % / yr": 8.4417116949,
+      "Volatility %": 36.5888993648,
+      "Max drawdown %": 84.1037975798,
+      "Worst month %": -40.286311798,
+      "Turnover x / yr": 17.9094464155,
+      "Cost drag % / yr": 3.2915463804,
+      "Breakeven cost bp": 57.138885468
+    },
+    "DM2016": {
+      "Sharpe gross": 0.681585683,
+      "Sharpe net": 0.5176098176,
+      "Net return % / yr": 6.2130555088,
+      "Volatility %": 12.0033571576,
+      "Max drawdown %": 27.3640196055,
+      "Worst month %": -15.3336135758,
+      "Turnover x / yr": 12.6397572263,
+      "Cost drag % / yr": 1.9635141342,
+      "Breakeven cost bp": 59.154842527
+    },
+    "DM2016, monthly rebalancing": {
+      "Sharpe gross": 0.7353832361,
+      "Sharpe net": 0.5975515519,
+      "Net return % / yr": 7.5381117247,
+      "Volatility %": 12.6149981543,
+      "Max drawdown %": 28.5399089563,
+      "Worst month %": -15.8179561807,
+      "Turnover x / yr": 10.3330303296,
+      "Cost drag % / yr": 1.7382989445,
+      "Breakeven cost bp": 82.960749449
+    },
+    "Dynamic half WML + half HML Devil": {
+      "Sharpe gross": 0.7823058434,
+      "Sharpe net": 0.5768777595,
+      "Net return % / yr": 6.5762250307,
+      "Volatility %": 11.3996855004,
+      "Max drawdown %": 20.3950677224,
+      "Worst month %": -9.0726034609,
+      "Turnover x / yr": 10.8603325291,
+      "Cost drag % / yr": 2.3331232118,
+      "Breakeven cost bp": 70.5491620255
+    }
+  },
+  "recent": {
+    "WML constant 1x": {
+      "Sharpe gross": 0.9068016356,
+      "Sharpe net": 0.8273733611,
+      "Net return % / yr": 32.5198782633,
+      "Volatility %": 39.3049616923,
+      "Max drawdown %": 38.4998065522,
+      "Worst month %": -14.5628543246,
+      "Turnover x / yr": 16.2190020373,
+      "Cost drag % / yr": 3.12704344,
+      "Breakeven cost bp": 210.5365152842
+    },
+    "DM2016": {
+      "Sharpe gross": 0.7837041875,
+      "Sharpe net": 0.6911966546,
+      "Net return % / yr": 4.5292673176,
+      "Volatility %": 6.5527911451,
+      "Max drawdown %": 7.7030808634,
+      "Worst month %": -2.1383737934,
+      "Turnover x / yr": 3.650464851,
+      "Cost drag % / yr": 0.6080542466,
+      "Breakeven cost bp": 134.0809321024
+    },
+    "DM2016, monthly rebalancing": {
+      "Sharpe gross": 0.8109503885,
+      "Sharpe net": 0.727700781,
+      "Net return % / yr": 4.6877993836,
+      "Volatility %": 6.4419325988,
+      "Max drawdown %": 7.7260175149,
+      "Worst month %": -2.1564955675,
+      "Turnover x / yr": 2.9494351357,
+      "Cost drag % / yr": 0.5379062778,
+      "Breakeven cost bp": 168.9466574605
+    },
+    "Dynamic half WML + half HML Devil": {
+      "Sharpe gross": 1.0228564514,
+      "Sharpe net": 0.8765704005,
+      "Net return % / yr": 15.3543055955,
+      "Volatility %": 17.5163404862,
+      "Max drawdown %": 20.3950677224,
+      "Worst month %": -4.9603838574,
+      "Turnover x / yr": 10.6697852105,
+      "Cost drag % / yr": 2.5693416284,
+      "Breakeven cost bp": 153.9266901806
+    }
+  },
+  "bootstrap": {
+    "WML constant 1x": {
+      "net Sharpe": 0.6347774503,
+      "vs benchmark": 0.0,
+      "p one-sided (21d)": null,
+      "p adjusted (21d)": null,
+      "p vs best (21d)": null,
+      "p one-sided (63d)": null,
+      "p adjusted (63d)": null,
+      "p one-sided (252d)": null,
+      "p adjusted (252d)": null,
+      "max DD %": 84.1037975798,
+      "turnover x / yr": 17.4468700893,
+      "passes rule 3": false,
+      "tie with best (rule 4)": false
+    },
+    "DM2016": {
+      "net Sharpe": 1.0879783618,
+      "vs benchmark": 0.4532009115,
+      "p one-sided (21d)": 0.0,
+      "p adjusted (21d)": 0.002,
+      "p vs best (21d)": 1.0,
+      "p one-sided (63d)": 0.0,
+      "p adjusted (63d)": 0.0015,
+      "p one-sided (252d)": 0.0,
+      "p adjusted (252d)": 0.012,
+      "max DD %": 40.1460209685,
+      "turnover x / yr": 24.8038377023,
+      "passes rule 3": true,
+      "tie with best (rule 4)": true
+    },
+    "DM2016, monthly rebalancing": {
+      "net Sharpe": 1.0878473796,
+      "vs benchmark": 0.4530699293,
+      "p one-sided (21d)": 0.0,
+      "p adjusted (21d)": 0.002,
+      "p vs best (21d)": 0.9975,
+      "p one-sided (63d)": 0.0,
+      "p adjusted (63d)": 0.0015,
+      "p one-sided (252d)": 0.0,
+      "p adjusted (252d)": 0.012,
+      "max DD %": 54.5506347553,
+      "turnover x / yr": 21.1496470987,
+      "passes rule 3": true,
+      "tie with best (rule 4)": true
+    },
+    "Dynamic half WML + half HML Devil": {
+      "net Sharpe": 0.9834718609,
+      "vs benchmark": 0.3486944107,
+      "p one-sided (21d)": 0.0,
+      "p adjusted (21d)": 0.0285,
+      "p vs best (21d)": 0.286,
+      "p one-sided (63d)": 0.0005,
+      "p adjusted (63d)": 0.032,
+      "p one-sided (252d)": 0.001,
+      "p adjusted (252d)": 0.0455,
+      "max DD %": 23.7536618517,
+      "turnover x / yr": 11.0009386193,
+      "passes rule 3": true,
+      "tie with best (rule 4)": true
+    }
+  },
+  "modern_cost_sensitivity": {
+    "WML constant 1x": {
+      "base": 0.2307178363,
+      "20 bp": 0.1817039769,
+      "pre-2006 turnover x1.5": 0.2307178363,
+      "borrow x2": 0.1897217958,
+      "financing 1%": 0.2307178363,
+      "tradable hedges": 0.2307178363,
+      "all adverse": 0.1407191363
+    },
+    "DM2016": {
+      "base": 0.5176098176,
+      "20 bp": 0.4116159611,
+      "pre-2006 turnover x1.5": 0.5176098176,
+      "borrow x2": 0.4593594818,
+      "financing 1%": 0.5126996386,
+      "tradable hedges": 0.5176098176,
+      "all adverse": 0.348540372
+    },
+    "DM2016, monthly rebalancing": {
+      "base": 0.5975515519,
+      "20 bp": 0.5148470325,
+      "pre-2006 turnover x1.5": 0.5975515519,
+      "borrow x2": 0.5418093656,
+      "financing 1%": 0.5928048285,
+      "tradable hedges": 0.5975515519,
+      "all adverse": 0.4544118012
+    },
+    "Dynamic half WML + half HML Devil": {
+      "base": 0.5768777595,
+      "20 bp": 0.48072718,
+      "pre-2006 turnover x1.5": 0.5768777595,
+      "borrow x2": 0.4674588542,
+      "financing 1%": 0.5768777595,
+      "tradable hedges": 0.5768777595,
+      "all adverse": 0.3715126684
+    }
+  },
+  "reference_scope": "Results on the locally validated December 6 inputs; rerun with authorized data to reproduce. Value cost/capacity assumptions apply."
+}

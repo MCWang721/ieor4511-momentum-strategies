@@ -14,10 +14,14 @@ ROOT_FILES = {"README.md", "CHANGELOG.md", "requirements.txt", ".gitignore", ".g
 def source_paths():
     files = [ROOT / name for name in sorted(ROOT_FILES)]
     for folder, pattern in [("src/p053", "*.py"), ("notebooks", "*.ipynb"), ("tests", "*.py"),
-                            ("scripts", "**/*.py"), ("configs", "*.yaml"), ("report", ".gitkeep")]:
+                            ("scripts", "**/*.py"), ("configs", "*.yaml"), ("report", ".gitkeep"),
+                            ("report", "*.md"), ("app", "*.py"), ("app", "*.md"),
+                            ("app", "*.css"), ("app", "requirements.txt"), (".streamlit", "config.toml")]:
         files += sorted(p for p in (ROOT / folder).glob(pattern) if not p.name.startswith("._"))
     files += sorted(p for p in (ROOT / "docs").iterdir() if p.suffix in {".md", ".json"})
     files += [ROOT / "provenance/sources.json", ROOT / "provenance/H_original_input.json"]
+    if (ROOT/'provenance/selection15_summary.json').is_file():
+        files += [ROOT/'provenance/selection15_summary.json']
     return files
 
 

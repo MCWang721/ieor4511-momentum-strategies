@@ -1,12 +1,21 @@
 # IEOR 4511 Momentum Strategies: Integrated Local Version
 
+## Current final comparison: 15 strategies (December 6, 2026)
+
+Notebook I now formally includes **Dynamic half WML + half HML Devil**. All 15 daily net-return series share the 1935–2023 selection calendar and are jointly bootstrapped. The original selection algorithm is unchanged, but expanding the family after viewing the value results is retrospective. **DM2016 has the highest net Sharpe; the value/momentum combination is selected by the lower-turnover tie rule.** See [the updated results and reproduction guide](docs/SELECTION15.md).
+
+The AQR HML Devil workbook is now required for Notebook I. With upstream A–H results available, run `python run_all.py --only I`, then `python app/build_data.py`, `python validate_all.py --skip-pipeline`, and rebuild the app bundle to refresh its audit snapshot. Open `python -m streamlit run app/dashboard.py --server.port 8503`. The MT page on port 8504 also reads the updated selection.
+
+Current-family validation is separate from the 112 legacy comparisons. Differences with the original 11.16 reference remain visible as `DIFF`; `--strict-legacy` requires an exact legacy match. Local raw data, generated results, archived presentation bundles and credentials are not uploaded. The original 14-strategy source remains in Git history.
+
+
 ## Repository layout (restructured 2026-11-29)
 
 ```
 README.md, CHANGELOG.md
 pyproject.toml        package metadata (pip install -e ".[dev]"); exact pins in requirements.txt
 run_all.py            one command reruns notebooks A-K and the exploratory scripts
-validate_all.py       full rerun + tests + 112 frozen-result comparisons
+validate_all.py       full rerun + current-family tests + separate 112-metric legacy audit
 configs/config.yaml   reference record of the frozen design and parameters
 src/p053/             importable package with all reusable logic
     paths.py            every folder the project reads or writes (overridable by environment variables)
@@ -40,13 +49,13 @@ Large inputs can stay outside the repository: set `P053_DATA_DIR`, `P053_AUTHOR_
 | Timing decay and market states | J `10_timing_decay_states` | `J_*` tables |
 | Execution capacity and costs (exploratory) | K `11_execution_capacity` | `K_summary.xlsx` |
 
-For the group presentation, use the [five-slide speaking guide](docs/PRESENTATION.md). Notebook I selects the monthly strategy, J studies daily timing across regimes, and K prices alternative execution schedules.
+For the group presentation, use the [five-slide speaking guide](docs/PRESENTATION.md). Notebook I selects from the expanded 15-strategy family; J and K retain their original DM/WML timing and execution scope, which does not validate value holdings.
 
 ### Value and momentum on the 1935–2023 trading calendar
 
 The additional comparison in Notebook I pairs raw WML with the US HML Devil value factor. Each month-end, both legs take half the same total position. A normal month uses 1. An M3 alarm month uses the DM2016 weight estimated on three-factor-hedged WML at the preceding close. The weight applies on the next trading day and stays fixed for the month. Negative weights reverse both legs. FF3 hedge P&L enters only the separate M3 + FF3 benchmark.
 
-Download the daily workbook, save it locally as `data/aqr_hml_devil_daily.xlsx` (or under `P053_DATA_DIR`), and keep it out of Git. The reader uses worksheet `HML Devil`, columns `DATE` and `USA`, with returns in decimal units. Without this optional workbook, I prints the missing path and produces its original tables. [AQR daily data](https://www.aqr.com/Insights/Datasets/The-Devil-in-HMLs-Details-Factors-Daily)
+Download the daily workbook, save it locally as `data/aqr_hml_devil_daily.xlsx` (or under `P053_DATA_DIR`), and keep it out of Git. The reader uses worksheet `HML Devil`, columns `DATE` and `USA`, with returns in decimal units. This workbook is required for the expanded final comparison; I fails clearly if it or the extended M3 forecasts are missing. [AQR daily data](https://www.aqr.com/Insights/Datasets/The-Devil-in-HMLs-Details-Factors-Daily)
 
 The two portfolios have identical WML holdings and use Notebook I's stock and borrow costs. For value, the backtest charges 10 bp per dollar of stock traded. A position change trades both the long and short sides. At each formation close, internal stock trading adds 0.44 times the absolute new value position. This monthly two-sided proxy uses the historical US HML Devil turnover estimate in Table VI of Frazzini, Israel and Moskowitz. Borrow accrues at an assumed 1.5% per year on the absolute held value position in either direction, using 252 trading days. This extends the project's loser-leg base rate to value. Stock charges apply to end-of-day gross wealth, with no additional factor trading fee. [Trading Costs of Asset Pricing Anomalies](https://spinup-000d1a-wp-offload-media.s3.amazonaws.com/faculty/wp-content/uploads/sites/3/2019/09/TradingCostofAssetPricingAnomalies.pdf)
 
@@ -58,13 +67,13 @@ python run_all.py --only I
 python tests/test_value_momentum.py --history
 ```
 
-H saves `results/H_m3_monthly_extended.csv` with the probability, threshold and alarm for each holding month from January 1935. I writes the five-strategy comparison to sheet `value_momentum_1935_2023` and the underlying daily net returns to `value_momentum_daily` in `results/I_summary.xlsx`. The original selection bootstrap covers its 14 original candidates. The new comparison is exploratory.
+H saves `results/H_m3_monthly_extended.csv` with the probability, threshold and alarm for each holding month from January 1935. I writes the five-strategy comparison to sheet `value_momentum_1935_2023` and the underlying daily net returns to `value_momentum_daily` in `results/I_summary.xlsx`. The selection bootstrap now covers all 15 formal candidates. The half-WML and M3+FF3 rows remain diagnostic controls outside that family.
 
 On the reference data, the two strategies cover 23,126 common trading days. The dynamic half-WML control has net Sharpe 0.881, annualized net return 8.31%, maximum drawdown −25.15% and six months below −10%. Adding half HML Devil gives 0.984, 8.48%, −23.74% and one month. Annual returns use 252 times the daily arithmetic mean. Monthly losses compound daily net returns.
 
-**Current H input policy:** use the original 11.16 `results/H_turnover_monthly.csv` without recalculation. The previous automatic-generation helper has been removed. Complete local PyCharm validation passed: A-K, both standalone scripts, eight test/verification entry points and 112 frozen-main comparisons. The H input's SHA-256 was unchanged by the run.
+**Current H input policy:** use the original 11.16 `results/H_turnover_monthly.csv` without recalculation. The previous automatic-generation helper has been removed. Earlier local validation passed A–K and the original 112 comparisons on its historical inputs. With updated information timing and the expanded family, retain the legacy comparison as a separate audit rather than treating those old numbers as current passing references. The H input's SHA-256 was unchanged by the run.
 
-This version integrates the 11.16 data package, `main`, `BC-update`, the ruocheng timing-state branch, and the separately validated portability repairs. The frozen main strategy remains **DM2016 with monthly updating**. The two new execution studies are **exploratory** and do not enter Notebook I's selection family.
+This version integrates the 11.16 data package, `main`, `BC-update`, the ruocheng timing-state branch, and the separately validated portability repairs. The previous 14-strategy choice was **DM2016 with monthly updating**; the current 15-strategy choice is **Dynamic half WML + half HML Devil** under the same tie rule. The two new execution studies are **exploratory** and do not enter Notebook I's selection family.
 
 ## Run in PyCharm
 

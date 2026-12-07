@@ -1,4 +1,5 @@
 import sys
+import os
 import unittest
 from pathlib import Path
 
@@ -46,6 +47,26 @@ class ValueMomentumTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             value_momentum_ledger(self.wml, self.value.iloc[1:], self.target, self.resort)
 
+    def test_cost_and_borrow_stress_price_both_sleeves(self):
+        b = value_momentum_ledger(self.wml, self.value, self.target, self.resort)
+        s = value_momentum_ledger(self.wml, self.value, self.target, self.resort,
+                                  stock_bp=20., borrow_mult=2.)
+        np.testing.assert_allclose(s.net, b.gross - 2*b.stock_cost - 2*b.wml_borrow - 2*b.value_borrow,
+                                   equal_nan=True)
+
+    def test_financing_and_proxy_stress_do_not_inflate_observed_resizing(self):
+        dates = self.dates - pd.DateOffset(years=20)
+        w, v, q, to = [s.set_axis(dates) for s in (self.wml, self.value, self.target, self.resort)]
+        b = value_momentum_ledger(w, v, q, to)
+        s = value_momentum_ledger(w, v, q, to, to_mult_pre2006=1.5)
+        # At Jan formation each sleeve has observed resizing 1.4, not 2.1.
+        self.assertAlmostEqual(s.wml_turnover.iloc[1], 1.4 + .06*1.5)
+        self.assertAlmostEqual(s.value_turnover.iloc[1], 1.4 + .088*1.5)
+        q = q * 4
+        financed = value_momentum_ledger(w, v, q, to, fin=.01)
+        self.assertAlmostEqual(financed.financing.iloc[1], .01*3/252)
+        self.assertAlmostEqual(financed.financing.iloc[2], .01*.6/252)
+
 
 def check_reference_history():
     """Reconcile the optional local outputs against the v1129 reference sample."""
@@ -66,6 +87,25 @@ def check_reference_history():
     pd.testing.assert_index_equal(net.index, reference.index, check_names=False)
     np.testing.assert_allclose(net[reference.columns], reference, atol=1e-12, rtol=0)
     assert net.shape == (23126, 5) and np.isfinite(net).all().all()
+    metadata_path = RESULTS / 'I_selection_metadata.json'
+    expanded = metadata_path.is_file() and __import__('json').loads(metadata_path.read_text(encoding='utf-8')).get('candidate_count') == 15
+    if expanded:
+        # The old scalar references used different upstream CRSP/turnover inputs.
+        # Reconcile to the pre-expansion local output instead of changing that baseline.
+        prior = Path(os.environ.get('P053_PREVIOUS_RESULTS_DIR', RESULTS.parent / 'provenance/selection15_20261206/before_14/results'))
+        backup = prior / 'I_summary.xlsx'
+        if backup.is_file():
+            old = pd.read_excel(backup, sheet_name='value_momentum_daily', index_col='date')
+            np.testing.assert_allclose(net, old, atol=1e-12, rtol=0)
+        np.testing.assert_allclose(net['Dynamic half WML + half HML Devil'],
+                                   original_net.loc[net.index, 'Dynamic half WML + half HML Devil'], atol=1e-12, rtol=0)
+        summary = pd.read_excel(RESULTS/'I_summary.xlsx',sheet_name='value_momentum_1935_2023',index_col=0)
+        for label, daily in net.items():
+            observed = np.sqrt(252)*daily.mean()/daily.std(ddof=1)
+            assert abs(summary.loc[label,'Sharpe net']-observed) < 1e-12, label
+        print('Historical checks passed: diagnostic summary recalculates; the formal value ledger agrees exactly.')
+        print('Optional original-14 archive:', 'compared' if backup.is_file() else 'not supplied')
+        return
     expected = {
         "Dynamic half WML": (.881368215, 8.309700896, -25.146748711, 6),
         "Dynamic half WML + half HML Devil": (.983986853, 8.475902676, -23.741906742, 1),

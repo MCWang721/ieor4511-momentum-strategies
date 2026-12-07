@@ -1,4 +1,4 @@
-# Reference record of the frozen research design (p053).
+# Reference record of the expanded retrospective research comparison (p053).
 # The parameter cells at the top of each notebook are the values the code uses.
 # If a parameter changes, change the notebook and this file together, and rerun validate_all.py.
 
@@ -16,25 +16,38 @@ portfolio:
                      # bought at the close of T (day T only checks the security can be bought); 0 = same close
 
 selected_strategy:
-  name: DM2016, monthly rebalancing
+  name: Dynamic half WML + half HML Devil
+  previous_choice: DM2016, monthly rebalancing
+  normal_total_weight: 1.0
+  alarm_total_weight: formation-close DM2016 on hedged WML
+  factor_allocations: [0.5, 0.5]
+  traded_factors: [raw WML, HML Devil]
+  traded_ff3_hedge: false
   variance_window_days: 126
   bear_window_days: 504
   weight_limits: [-2.0, 4.0]
   min_history_days: 1260            # 252 x 5
-  scaling: real-time, to market volatility
+  scaling: real-time market-volatility scaling of the DM alarm weight; no second scaling of the combination
 
 costs:
   trading_bp_per_dollar: 10
   borrow_loser_leg_annual: 0.015
   borrow_winner_leg_annual: 0.005
+  value_internal_monthly_turnover_proxy: 0.44
+  value_short_borrow_annual_proxy: 0.015
   hedge_bp_per_dollar: 1
 
 inference:
   bootstrap: circular block, 2000 draws, seed 0
   block_lengths_days: [21, 63, 252]
-  candidates_in_selection_family: 14
+  candidates_in_selection_family: 15
+  status: retrospective expansion; not preregistered
+  qualifying_p_adjusted: 0.05
+  tie_p_vs_highest_sharpe: 0.10
+  tie_breaker: lowest turnover
 
 capacity:
+  value_momentum_full_portfolio: unavailable without value stock holdings and ADV
   participation_of_adv: 0.10
   trading_days: [1, 5]
 

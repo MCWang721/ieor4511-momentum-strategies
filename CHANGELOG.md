@@ -1,5 +1,15 @@
 # Change log
 
+## 2026-12-06 — value/momentum enters the final 15-strategy family
+
+- Read the original `final/p053-v1129` source at `c74e87e4324c967ed92968345a3df980d9d1fecd` before integrating the locally validated expansion. Preserve A–H/J/K strategy source and unrelated branch updates.
+- Promote Dynamic half WML + half HML Devil from an optional comparison to formal candidate 15; rerun joint 21/63/252-day bootstrap, all cost scenarios, attribution and suspended-short sensitivity. Keep the half-WML and M3+FF3 books as diagnostic controls.
+- The unchanged turnover tie rule now selects the combination (net Sharpe 0.9835, turnover 11.00x, adjusted p21 0.0285). Daily DM remains the highest-Sharpe candidate; monthly DM retains stronger modern all-adverse performance. The expansion is retrospective.
+- Update the sponsor dashboard, MT workstream 06, selection metadata, config and presentation guidance. Label value turnover/borrow as assumptions and full value capacity as unavailable. Keep J/K and follow-ups explicitly DM/WML-specific.
+- Make old-14 archive checks optional in source-only checkouts; retain the 112 legacy metric differences as a separate audit and support `--strict-legacy`. Do not replace the old baseline or claim the new candidate has executable stock-level capacity.
+- Include app sources in source exports and clear notebook outputs. Raw inputs, results, environments, private archived bundles and credentials stay local. Detailed results and reproduction instructions are in `docs/SELECTION15.md`.
+
+
 ## 2026-12-03 - one-day information lag in notebook A (method change)
 
 - Sponsor review: a signal computed from a close cannot be traded at that same close. Notebook A previously took

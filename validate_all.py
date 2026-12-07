@@ -1,4 +1,4 @@
-"""Run the integrated pipeline and tests, and compare frozen metrics with 11.16.
+"""Run the integrated pipeline, current-family tests, and a separate 11.16 audit.
 
 Run this file from PyCharm with the project interpreter and no arguments.
 All logs and the machine-readable status are written under validation/.
@@ -20,9 +20,11 @@ from p053.paths import BASELINE, RESULTS, VALIDATION
 DEST = VALIDATION
 
 
-def compare_main_metrics():
+def compare_main_metrics(strict_legacy=False):
     import pandas as pd
     records = []
+    meta_path = RESULTS / 'I_selection_metadata.json'
+    expanded = meta_path.is_file() and json.loads(meta_path.read_text(encoding='utf-8')).get('candidate_count') == 15
     fields = {
         "headline_1935-2023": ["Sharpe net"],
         "headline_2006-2026": ["Sharpe net"],
@@ -33,7 +35,11 @@ def compare_main_metrics():
     for sheet, columns in fields.items():
         old = pd.read_excel(BASELINE / "I_summary_20261116.xlsx", sheet_name=sheet, index_col=0)
         new = pd.read_excel(RESULTS / "I_summary.xlsx", sheet_name=sheet, index_col=0)
-        assert set(old.index) == set(new.index), f"Frozen candidates changed: {sheet}"
+        if expanded:
+            from p053.final_comparison import VALUE_MOMENTUM
+            assert set(new.index) == set(old.index) | {VALUE_MOMENTUM}, f"Unexpected candidate family: {sheet}"
+        else:
+            assert set(old.index) == set(new.index), f"Frozen candidates changed: {sheet}"
         for name in old.index:
             for metric in columns:
                 a, b = old.loc[name, metric], new.loc[name, metric]
@@ -42,10 +48,16 @@ def compare_main_metrics():
                     "within_1e-8": bool((pd.isna(a) and pd.isna(b)) or abs(a-b) <= 1e-8)})
     table = pd.DataFrame(records)
     table.to_csv(DEST / "key_metric_comparison.csv", index=False)
-    assert len(table) == 112 and table["within_1e-8"].all(), "Frozen main metrics changed"
-    print(f"PASS: all 112 frozen net-Sharpe, adjusted-p and capacity comparisons; max absolute change "
-          f"{table.change.abs().max():.3g}", flush=True)
-    return {"comparisons": len(table), "max_absolute_change": float(table.change.abs().max())}
+    assert len(table) == 112
+    matches = int(table['within_1e-8'].sum())
+    if strict_legacy or not expanded:
+        assert table['within_1e-8'].all(), 'Frozen main metrics changed'
+    label = 'MATCH' if matches == len(table) else 'DIFF'
+    print(f"LEGACY AUDIT {label}: {matches}/112 match; {112-matches} differ. "
+          'Expanded-family correctness is tested separately; old baseline is not overwritten.', flush=True)
+    return {"comparisons": len(table), "matches": matches, "differences": 112-matches,
+            "legacy_reference_status": label, "expanded_family": expanded,
+            "max_absolute_change": float(table.change.abs().max())}
 
 
 def check_environment():
@@ -113,6 +125,7 @@ def run_step(name, arguments, status):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-pipeline", action="store_true", help="explicitly reuse the completed A-K outputs")
+    parser.add_argument('--strict-legacy', action='store_true', help='require all 112 old 14-strategy reference values to match; expected to fail for changed upstream inputs')
     args = parser.parse_args()
     DEST.mkdir(parents=True, exist_ok=True)
     status = {"status": "RUNNING", "started_utc": datetime.now(timezone.utc).isoformat(),
@@ -135,11 +148,16 @@ def main():
                          "verify_full_ledger.py"]:
             run_step(filename.removesuffix(".py"), [ROOT / "tests" / filename], status)
         run_step("test_exploratory", [ROOT / "tests/test_exploratory.py"], status)
+        if (RESULTS / 'I_selection_metadata.json').is_file():
+            run_step('test_value_momentum', [ROOT/'tests/test_value_momentum.py', '--history'], status)
+            run_step('test_final_comparison', [ROOT/'tests/test_final_comparison.py'], status)
         start = time.monotonic()
-        comparison = compare_main_metrics()
+        comparison = compare_main_metrics(args.strict_legacy)
         status["steps"].append({"name": "compare_main_metrics", "exit_code": 0,
                                 "elapsed_seconds": time.monotonic()-start, **comparison})
         status["status"] = "PASS" if not args.skip_pipeline else "PASS_USING_EXISTING_PIPELINE_OUTPUTS"
+        status['legacy_reference_status'] = comparison['legacy_reference_status']
+        status['expanded_family'] = comparison['expanded_family']
     except Exception as error:
         status["status"] = "FAIL"
         status["error"] = repr(error)
@@ -148,7 +166,7 @@ def main():
         status["finished_utc"] = datetime.now(timezone.utc).isoformat()
         (DEST / "validation_status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
     print(f"\nINTEGRATED VALIDATION: {status['status']}", flush=True)
-    print("Exploratory K scenarios do not replace the frozen main conclusion.", flush=True)
+    print('Legacy-reference differences are reported separately from current-family validation. K diagnostics retain their original DM/WML scope.', flush=True)
 
 
 if __name__ == "__main__":

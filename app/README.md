@@ -1,6 +1,6 @@
 # IEOR4511 p053 · presentation dashboard
 
-A six-chapter, single-page sponsor presentation with expandable evidence. It uses a derived snapshot of the existing A–K results and does not change any research notebook or raw input.
+A six-part sponsor presentation with expandable evidence. The current version expands Notebook I's formal comparison from 14 to **15** strategies by adding **Dynamic half WML + half HML Devil**. The original sources remain in Git history. A local archived presentation under `provenance/selection15_20261206/before_14/` is optional and is not required by source-only checkouts. The dashboard reads a derived snapshot; viewing it does not rerun the research.
 
 ## Open locally
 
@@ -13,18 +13,18 @@ python -m streamlit run app/dashboard.py --server.port 8503
 
 Open http://localhost:8503. The default browser port is deliberately different from the IEOR4576 application.
 
-Only `app/dashboard.py`, `app/requirements.txt`, `.streamlit/config.toml` and `app/data/` are needed to view this version. Raw CRSP files and the author package are not required to run the dashboard. Check authorized-data redistribution terms before publishing or sharing the derived bundle.
+The entry point `app/dashboard.py` loads `app/dashboard15.py`. Viewing requires these files, `app/style.css`, `src/p053/final_comparison.py`, the app requirements and `app/data/`. Raw CRSP and the author package are not required to view the bundle.
 
 ## Presentation order
 
 1. Executive summary and sponsor objective: net wealth, selection statistics, drawdowns and recent limits.
 2. Inherited foundation versus this semester's work: data/accounting/rules/implementation/validation.
-3. Evidence: 14 gross/net strategies, conditional betas, decade comparisons, strategy/time explorer.
+3. Evidence: all 15 gross/net strategies, joint bootstrap tests, turnover selection, wealth and drawdown comparisons.
 4. Failures and lessons: turnover, warning signals, crowding proxies, recent underperformance.
 5. Next-semester work and implementation scenarios.
 6. Sponsor requirements and conclusion.
 
-The blue expanders are question-and-answer material. The red First visit guide explains the trade in plain English. The recent extension has already been observed and is not described as untouched.
+Expanders provide methods, diagnostic controls and audit evidence. The 2024–March 2026 extension has already been observed. The family expansion is retrospective, not preregistered.
 
 ## Refresh the snapshot
 
@@ -34,13 +34,15 @@ With the authorized local data available and notebooks A–K already completed:
 python app/build_data.py
 ```
 
-This rebuilds the small bundle using existing tables and notebook I's input/accounting cells only; it does not rerun strategy estimation notebooks or inference. It verifies that every reconstructed daily net-return series agrees with `results/I_net_returns_daily.csv` to 1e-10. Latest build agrees within approximately 1e-16. Source hashes and the build time are saved in `app/data/manifest.json`.
+For a fresh expanded comparison first run `python run_all.py --only I`. Building the bundle uses I's input/accounting cells, without rerunning inference. It verifies every reconstructed daily net-return series against `results/I_net_returns_daily.csv` to 1e-10, including both value/momentum sleeves. Source hashes, selection metadata and build time are saved in `app/data/`.
+
+Run `python validate_all.py --skip-pipeline` after building, then rebuild to refresh the dashboard's audit snapshot. Validation tests the current 15-strategy family and unchanged original daily ledgers. The 112 comparisons with the old 11.16 baseline remain a separate audit; differences are reported as `DIFF`. `--strict-legacy` additionally requires that obsolete reference to match and is expected to fail with the updated upstream data. The old baseline is never overwritten.
 
 ## What the simulators mean
 
-- **Fees:** exact replay of notebook I's daily accounting with frozen historical positions. Trading costs and loser-leg borrow can change; winner-leg borrow remains 0.5%. Both comparison strategies use the same scenario. It is not an adaptive strategy retraining experiment. Pre-2006 underlying turnover is an ex-post proxy using the available 2006–2026 average.
-- **Size:** notebook K's discrete precomputed scenarios for USD10/100/500m, 1/3/5 trading days and 5/10/20% ADV. This changes temporary impact and complete-order dollar feasibility. It does not claim an executable portfolio net Sharpe because timing P&L, alpha decay and borrow availability were not modeled.
-- **Specification boundaries:** the selected rule is monthly DM after full costs; E's mechanism regressions, G's daily-rule/paper-convention robustness and J's daily gross diagnostics are labeled separately.
+- **Fees:** exact replay of I with frozen historical positions. Trading fees, WML loser borrow and value short borrow can change independently; negative WML uses 0.5% winner borrow. Value monthly internal turnover is assumed at 0.44 and borrow at 1.5% p.a. Default sliders reproduce the saved ledger. Pre-2006 WML turnover is an ex-post proxy using the 2006–2026 average.
+- **Capacity:** full value-combination capacity is unavailable because value stock holdings and ADV are missing. K's tables describe the original DM/WML execution diagnostics and do not validate the added value sleeve.
+- **Specification boundaries:** selection metadata determines the displayed choice. The current rule selects the value combination through the lowest-turnover tie rule; DM retains the highest long-sample net Sharpe and stronger modern all-adverse performance. Failure to reject a Sharpe difference does not establish equivalence.
 - **1932:** outside the real-time strategy's warm-up; no DM value is backfilled. Available rebound windows are 2009 and 2020.
 
 This app is a presentation interface, not a replacement for the notebooks, paper or executable stock-level backtest.

@@ -145,7 +145,8 @@ def main():
             "finished_utc": datetime.now(timezone.utc).isoformat(),
             "notebooks": [label for label, _ in NOTEBOOKS],
             "exploratory_addons": ["D_skewt_fixes.py", "D_skewt_fixes_oos.py"],
-            "main_strategy_selection": "unchanged"}, indent=2), encoding="utf-8")
+            "main_strategy_selection": (json.loads((RESULTS / 'I_selection_metadata.json').read_text(encoding='utf-8'))
+                                        if (RESULTS / 'I_selection_metadata.json').is_file() else 'legacy 14-candidate comparison')}, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

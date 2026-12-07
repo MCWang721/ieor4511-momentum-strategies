@@ -17,7 +17,8 @@ def load_value_returns(path):
 
 
 def value_momentum_ledger(wml, value, target, resort, *, stock_bp=10., value_turnover=.44,
-                          value_borrow=.015, loser_borrow=.015, winner_borrow=.005):
+                          value_borrow=.015, loser_borrow=.015, winner_borrow=.005,
+                          borrow_mult=1., to_mult_pre2006=1., fin=0.):
     """Use a seed day before evaluation and a session after the final formation close.
 
     All four Series use the same trading calendar. `target` is the total position
@@ -36,16 +37,26 @@ def value_momentum_ledger(wml, value, target, resort, *, stock_bp=10., value_tur
     months = dates.to_period("M")
     formation = np.r_[months[:-1] != months[1:], False]
     resize = 2 * close.diff().abs()
-    wml_traded = resize + close.abs() * resort
-    value_traded = resize + close.abs() * value_turnover * formation
-    stock_cost = (1 + gross) * (stock_bp / 1e4) * (wml_traded + value_traded)
+    # Both internal re-sort estimates receive I's pre-2006 proxy stress.
+    # Changes in the outer allocation are observed, so they are not inflated.
+    proxy_mult = np.where(dates < pd.Timestamp("2006-03-01"), to_mult_pre2006, 1.)
+    wml_traded = resize + close.abs() * resort * proxy_mult
+    value_traded = resize + close.abs() * value_turnover * formation * proxy_mult
+    traded = wml_traded + value_traded
+    trade = stock_bp / 1e4 * traded
+    stock_cost = (1 + gross) * trade
     control_cost = (1 + wml_pnl) * (stock_bp / 1e4) * wml_traded
-    wml_fee = sc.borrow_cost(close, loser_borrow, winner_borrow)
-    value_fee = held.abs() * value_borrow / 252
+    wml_fee = borrow_mult * sc.borrow_cost(close, loser_borrow, winner_borrow)
+    value_fee = borrow_mult * held.abs() * value_borrow / 252
+    # q = two half-size long-short factor sleeves; use the same above-1x
+    # financing proxy as I, summed across the two sleeves.
+    financing = fin / 252 * ((2 * held.abs()) - 1).clip(lower=0)
     return pd.DataFrame({
         "close_each": close, "held_each": held, "wml_pnl": wml_pnl, "value_pnl": value_pnl,
         "gross": gross, "wml_turnover": wml_traded, "value_turnover": value_traded,
         "stock_cost": stock_cost, "wml_borrow": wml_fee, "value_borrow": value_fee,
-        "net": gross - stock_cost - wml_fee - value_fee,
+        "traded": traded, "trade": trade, "borrow": wml_fee + value_fee,
+        "hedge": 0., "financing": financing, "w": target, "kind": "value_momentum",
+        "net": gross - stock_cost - wml_fee - value_fee - financing,
         "control_net": wml_pnl - control_cost - wml_fee,
     })
